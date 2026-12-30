@@ -1,4 +1,4 @@
-import * as T from '/three.js';
+import * as T from './three.js';
 const $=id=>document.getElementById(id), canvas=$('world');
 const renderer=new T.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=T.ACESFilmicToneMapping;
 const scene=new T.Scene();scene.background=new T.Color('#071327');scene.fog=new T.FogExp2('#09172d',.009);
@@ -55,8 +55,40 @@ $('interact').onclick=interact;
 function openGarage(){for(const k of Object.keys(carSpec))if($(k))$(k).value=carSpec[k];setMode('garage');}
 for(const k of ['body','color','accent','wheels'])$(k).oninput=()=>{carSpec[k]=$(k).value;rebuild();};
 $('save').onclick=()=>{localStorage.setItem('neonCar',JSON.stringify(carSpec));setMode('lobby');};$('backPark').onclick=enterPark;$('backGarage').onclick=openGarage;
-let socket;function connect(){socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host);socket.onopen=()=>{$('net').textContent='● ONLINE';};socket.onclose=()=>{$('net').textContent='OFFLINE · reconnecting';if(!practice&&['room','race'].includes(mode)){setMode('lobby');toast('Connection lost. Rejoining available lobbies.');}setTimeout(connect,2000);};socket.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='lobbies'){roomList=m.rooms;drawRooms();}if(m.type==='joined'){myId=m.id;practice=false;state=null;setMode('room');}if(m.type==='state'&&!practice){state=m;if(['countdown','racing'].includes(m.phase)&&mode==='room')setMode('race');if(m.phase==='finished'&&mode==='race')setMode('room');if(mode==='room')drawRoom();}if(m.type==='error')toast(m.message);};}
-function send(m){if(socket?.readyState===1)socket.send(JSON.stringify(m));else toast('Server unavailable');}
+const hosted=location.hostname.endsWith('.github.io');
+const raceService='https://neon-horizon-racing-kayden.smilingether32.chatgpt.site/race';
+let socket, cloudRoom=null, cloudBusy=false, cloudQueue=[], cloudInput={type:'input',throttle:0,steer:0};
+const cloudToken=crypto.randomUUID();
+let snapshotAt=0;
+function message(m){
+ if(m.type==='lobbies'){roomList=m.rooms;drawRooms();}
+ if(m.type==='joined'){myId=m.id;cloudRoom=m.room;practice=false;state=null;setMode('room');}
+ if(m.type==='state'&&!practice&&['room','race'].includes(mode)){state=m;snapshotAt=performance.now();if(['countdown','racing'].includes(m.phase)&&mode==='room')setMode('race');if(m.phase==='finished'&&mode==='race')setMode('room');if(mode==='room')drawRoom();}
+ if(m.type==='error'){toast(m.message);if(m.message.includes('expired')){cloudRoom=null;setMode('lobby');}}
+}
+async function cloudPoll(){
+ if(cloudBusy)return;
+ cloudBusy=true;const action=cloudQueue.shift()||(cloudRoom?(mode==='race'?cloudInput:{type:'poll'}):{type:'list'});
+ try{
+ const response=await fetch(raceService,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:cloudToken,room:cloudRoom,message:action})});
+ if(!response.ok)throw Error('service unavailable');
+ const result=await response.json();$('net').textContent='● ONLINE';
+ if(action.type==='leave')cloudRoom=null;
+ for(const m of result.messages||[])message(m);
+ }catch{$('net').textContent='OFFLINE · reconnecting';if(!['input','poll','list'].includes(action.type))toast('Race service unavailable. Try again.');}
+ finally{cloudBusy=false;setTimeout(cloudPoll,cloudRoom?190:1300);}
+}
+function connect(){
+ if(hosted){cloudPoll();return;}
+ socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host);
+ socket.onopen=()=>{$('net').textContent='● ONLINE';};
+ socket.onclose=()=>{$('net').textContent='OFFLINE · reconnecting';if(!practice&&['room','race'].includes(mode)){setMode('lobby');toast('Connection lost. Rejoining available lobbies.');}setTimeout(connect,2000);};
+ socket.onmessage=e=>message(JSON.parse(e.data));
+}
+function send(m){
+ if(hosted){if(m.type==='input')cloudInput=m;else cloudQueue.push(m);return;}
+ if(socket?.readyState===1)socket.send(JSON.stringify(m));else toast('Server unavailable');
+}
 function driver(){return {name:$('name').value||'Racer',car:carSpec};}
 function drawRooms(){$('rooms').replaceChildren();if(!roomList.length){$('rooms').textContent='No active public rooms. Create one!';return;}for(const r of roomList){const row=document.createElement('div');row.className='row';const info=document.createElement('span');info.textContent=r.name+' · '+r.count+'/8 · '+r.phase;const b=document.createElement('button');b.textContent='Join';b.disabled=r.phase!=='waiting'||r.count>=8;b.onclick=()=>send({type:'join',room:r.id,...driver()});row.append(info,b);$('rooms').append(row);}}
 function drawRoom(){if(!state)return;$('roomTitle').textContent=state.name;$('roomStatus').textContent=state.phase==='finished'?'Race results':'Waiting for racers · 3 laps';$('players').replaceChildren();for(const p of [...state.players].sort((a,b)=>b.distance-a.distance)){const row=document.createElement('div');row.className='row';const text=document.createElement('span');text.textContent=p.name+(p.id===myId?' (you)':'');const detail=document.createElement('span');detail.textContent=p.finish!==null?(p.finish/1000).toFixed(2)+'s':state.phase==='finished'?'DNF':p.car.body;row.append(text,detail);$('players').append(row);}$('start').hidden=state.host!==myId;$('start').textContent=state.phase==='finished'?'Race again':'Start race';}
@@ -65,7 +97,7 @@ connect();
 document.getElementById("exitRace").onclick=()=>{if(!practice)send({type:'leave'});practice=false;state=null;setMode('lobby');};
 function input(){return {throttle:keys.has('KeyW')||keys.has('ArrowUp')?1:keys.has('KeyS')||keys.has('ArrowDown')?-1:0,steer:(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)};}
 function raceFrame(dt,now){let p,players,phase;if(practice){p=practiceP;const i=input();p.speed=Math.max(0,Math.min(74,p.speed+(i.throttle>0?19:i.throttle<0?-38:-7)*dt));p.lane=Math.max(-6.2,Math.min(6.2,p.lane+i.steer*(2+p.speed*.065)*dt));p.distance+=p.speed*dt;players=[p];phase='racing';if(p.distance>=3600){toast('Practice complete!');setMode('lobby');return;}}else{if(!state)return;p=state.players.find(v=>v.id===myId);if(!p)return;players=state.players;phase=state.phase;if(now-lastInput>50){send({type:'input',...input()});lastInput=now;}}
- const a=trackPos(p.distance,p.lane),ahead=trackPos(p.distance+16,p.lane);camera.position.copy(a).add(V(0,1.35,0));camera.lookAt(ahead.clone().add(V(0,1.35,0)));
+ const displayDistance=p.distance+(!practice&&phase==="racing"&&p.finish===null?Math.min(.5,(now-snapshotAt)/1000)*p.speed:0);const a=trackPos(displayDistance,p.lane),ahead=trackPos(displayDistance+16,p.lane);camera.position.copy(a).add(V(0,1.35,0));camera.lookAt(ahead.clone().add(V(0,1.35,0)));
  const others=new Set();for(const v of players){if(v.id===p.id)continue;others.add(v.id);let obj=remote.get(v.id);if(!obj){obj=carModel(v.car);remote.set(v.id,obj);race.add(obj);}obj.position.copy(trackPos(v.distance,v.lane));obj.rotation.y=-v.distance/trackR-Math.PI/2;}
  for(const [id,obj] of remote)if(!others.has(id)){race.remove(obj);remote.delete(id);}
  $('lap').textContent='LAP '+Math.min(3,Math.floor(Math.max(0,p.distance)/1200)+1)+' / 3';$('rank').textContent='POSITION '+([...players].sort((a,b)=>b.distance-a.distance).findIndex(v=>v.id===p.id)+1)+' / '+players.length;$('raceSpeed').textContent=Math.round(p.speed*3.6)+' km/h';$('count').textContent=phase==='countdown'?Math.max(1,Math.ceil((state.start-state.now)/1000)):'';$('objective').textContent=practice?'Solo practice':'Public race · '+state.name;
@@ -79,5 +111,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
  if(['garage','lobby','room'].includes(mode)){camera.position.set(5.8,3.4,7.4);camera.lookAt(0,.75,0);preview.rotation.y+=dt*.27;$('objective').textContent='Velocity garage';}
  if(mode==='race')raceFrame(dt,now);renderer.render(scene,camera);}
 requestAnimationFrame(frame);window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});setMode('title');
+
+
 
 
