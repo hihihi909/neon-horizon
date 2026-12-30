@@ -33,8 +33,9 @@ export function design(index){
 const round=v=>Math.round(v*100)/100;
 export function normalizeCar(value={}){
  const legacy={Pulse:0,Apex:5,Vector:10};
- const d=design(value.design??legacy[value.body]??0),spec={design:d.index,body:d.name,color:/^#[0-9a-f]{6}$/i.test(value.color)?value.color:'#29eaff',accent:/^#[0-9a-f]{6}$/i.test(value.accent)?value.accent:'#d6faff',wheels:['Glow','Alloy','Sport'].includes(value.wheels)?value.wheels:'Glow'};
+ const d=design(value.design??legacy[value.body]??0),spec={design:d.index,body:d.name,color:/^#[0-9a-f]{6}$/i.test(value.color)?value.color:'#252933',accent:/^#[0-9a-f]{6}$/i.test(value.accent)?value.accent:'#d9f5ff',wheels:['Glow','Alloy','Sport'].includes(value.wheels)?value.wheels:'Glow'};
  for(const {key,min,max} of DIMENSIONS){const n=Number(value[key]);spec[key]=round(Number.isFinite(n)?Math.max(min,Math.min(max,n)):d[key]);}
  return spec;
 }
 export function applyDesign(spec,index){const d=design(index);return normalizeCar({...d,design:d.index,color:spec.color,accent:spec.accent,wheels:spec.wheels});}
+
