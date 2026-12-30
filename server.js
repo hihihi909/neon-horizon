@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {WebSocketServer, WebSocket} from 'ws';
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
+import {normalizeCar} from './public/car-designs.js';
 const root=path.resolve('public');
 const server=http.createServer(async(req,res)=>{
  try{
@@ -19,7 +20,7 @@ const send=(ws,data)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(
 const publicList=()=>[...rooms.values()].map(r=>({id:r.id,name:r.name,count:r.players.size,phase:r.phase}));
 const listAll=()=>{for(const ws of sessions.keys())send(ws,{type:'lobbies',rooms:publicList()});};
 const clean=(v,max)=>String(v||'').trim().slice(0,max);
-const appearance=v=>({color:/^#[0-9a-f]{6}$/i.test(v?.color)?v.color:'#29eaff',accent:/^#[0-9a-f]{6}$/i.test(v?.accent)?v.accent:'#ffffff',body:['Pulse','Apex','Vector'].includes(v?.body)?v.body:'Pulse',wheels:['Alloy','Glow','Sport'].includes(v?.wheels)?v.wheels:'Glow'});
+const appearance=normalizeCar;
 function leave(s){const r=rooms.get(s.room);if(!r)return;r.players.delete(s.id);s.room=null;if(!r.players.size)rooms.delete(r.id);else if(r.host===s.id)r.host=r.players.keys().next().value;listAll();}
 function join(s,r,m){if(!r||r.phase!=='waiting'||r.players.size>=8){send(s.ws,{type:'error',message:'Lobby unavailable'});return;}leave(s);s.room=r.id;r.players.set(s.id,{id:s.id,name:clean(m.name,20)||'Racer',car:appearance(m.car),distance:0,lane:0,speed:0,throttle:0,steer:0,finish:null});send(s.ws,{type:'joined',id:s.id,room:r.id});listAll();}
 wss.on('connection',ws=>{
@@ -55,3 +56,4 @@ setInterval(()=>{
  }
 },50);
 server.listen(Number(process.env.PORT)||8080,'0.0.0.0',()=>console.log('Neon Horizon listening on port '+(process.env.PORT||8080)));
+
