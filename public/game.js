@@ -171,10 +171,35 @@ for(const k of ['color','accent','wheels'])$(k).oninput=()=>{carSpec[k]=$(k).val
 $('save').onclick=()=>{savedSpec=normalizeCar(carSpec);localStorage.setItem('neonCar',JSON.stringify(savedSpec));carSpec=normalizeCar(savedSpec);toast('Car saved! Ready to race.');setMode('title');};
 $('backPark').onclick=()=>{if(savedSpec){carSpec=normalizeCar(savedSpec);rebuild();}setMode('title');};$('backGarage').onclick=()=>openGarage(false);$('backMenu').onclick=()=>setMode('title');
 const hosted=location.hostname.endsWith('.github.io');
+const builtGame=document.querySelector('meta[name="neon-build"]')?.content!=='dev';
 const raceService='https://neon-horizon-racing-kayden.smilingether32.chatgpt.site/race';
-let socket, cloudRoom=null, cloudBusy=false, cloudQueue=[], cloudInput={type:'input',throttle:0,steer:0};
+let socket,cloudRoom=null,cloudBusy=false,cloudQueue=[],cloudInput={type:'input',throttle:0,steer:0},cloudTimer=null,failedSince=null,networkAvailable=false,onlineKnown=false;
+let offlineRegistration=null,cachedBuild=null,offlinePreparing=builtGame,offlineUnsupported=false,cloudRequest=null;
 const cloudToken=crypto.randomUUID();
 let snapshotAt=0;
+function refreshOfflineBadge(){
+ const badge=$('offlineBadge');badge.hidden=!builtGame;if(!builtGame)return;
+ const current=document.querySelector('meta[name="neon-build"]')?.content;
+ badge.classList.toggle('ready',Boolean(cachedBuild));
+ if(cachedBuild===current)badge.textContent=networkAvailable?'✓ Offline ready · play anytime':'✓ Offline mode · bot races and practice ready';
+ else if(cachedBuild)badge.textContent=offlinePreparing?'Preparing offline update…':'Previous offline build available';
+ else badge.textContent=offlineUnsupported?'Offline downloads unavailable in this browser':offlinePreparing?'Downloading offline game files…':'Open online to prepare offline play';
+}
+function updateOnlineControls(){
+ $('onlineStatus').hidden=networkAvailable;
+ $('create').disabled=!networkAvailable;
+}
+function setNetwork(available){
+ const changed=networkAvailable!==available||!onlineKnown;networkAvailable=available;onlineKnown=true;
+ $('net').textContent=available?'● ONLINE':'● OFFLINE';$('net').classList.toggle('offline',!available);
+ if(!available)roomList=[];
+ updateOnlineControls();refreshOfflineBadge();if(changed)drawRooms();
+}
+function abandonOnline(){
+ cloudRoom=null;cloudQueue=[];state=null;failedSince=null;predicted=null;
+ if(!practice&&['room','race'].includes(mode)){setMode('lobby');toast('Connection lost. Bot races and practice work offline.');}
+}
+function scheduleCloud(delay){clearTimeout(cloudTimer);cloudTimer=setTimeout(cloudPoll,delay);}
 function message(m){
  if(m.type==='lobbies'){roomList=m.rooms;drawRooms();}
  if(m.type==='joined'){myId=m.id;cloudRoom=m.room;practice=false;state=null;setMode('room');}
@@ -183,27 +208,88 @@ function message(m){
 }
 async function cloudPoll(){
  if(cloudBusy)return;
- cloudBusy=true;const action=cloudQueue.shift()||(cloudRoom?(mode==='race'?cloudInput:{type:'poll'}):{type:'list'});
+ if(navigator.onLine===false){setNetwork(false);abandonOnline();scheduleCloud(3000);return;}
+ cloudBusy=true;
+ const action=cloudQueue.shift()||(cloudRoom?(mode==='race'?cloudInput:{type:'poll'}):{type:'list'});
+ const controller=new AbortController();cloudRequest=controller;
+ const timeout=setTimeout(()=>controller.abort(),4500);
  try{
- const response=await fetch(raceService,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:cloudToken,room:cloudRoom,course:COURSE_ID,message:action})});
- if(!response.ok)throw Error('service unavailable');
- const result=await response.json();$('net').textContent='● ONLINE';
- if(action.type==='leave')cloudRoom=null;
- for(const m of result.messages||[])message(m);
- }catch{$('net').textContent='OFFLINE · reconnecting';if(!['input','poll','list'].includes(action.type))toast('Race service unavailable. Try again.');}
- finally{cloudBusy=false;setTimeout(cloudPoll,cloudRoom?190:1300);}
+  const response=await fetch(raceService,{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({token:cloudToken,room:cloudRoom,course:COURSE_ID,message:action})});
+  if(!response.ok)throw Error('service unavailable');
+  const result=await response.json();
+  if(navigator.onLine===false)return;
+  failedSince=null;setNetwork(true);
+  if(action.type==='leave')cloudRoom=null;
+  for(const m of result.messages||[])message(m);
+ }catch{
+  setNetwork(false);failedSince??=Date.now();
+  if(navigator.onLine===false||(cloudRoom&&Date.now()-failedSince>4000))abandonOnline();
+  else if(!['input','poll','list'].includes(action.type)&&mode!=='race')toast('Race service unavailable. You can race bots offline.');
+ }finally{
+  clearTimeout(timeout);cloudRequest=null;cloudBusy=false;scheduleCloud(navigator.onLine===false?3000:cloudRoom?(networkAvailable?190:700):networkAvailable?1300:3500);
+ }
 }
 function connect(){
  if(hosted){cloudPoll();return;}
- socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host);
- socket.onopen=()=>{$('net').textContent='● ONLINE';};
- socket.onclose=()=>{$('net').textContent='OFFLINE · reconnecting';if(!practice&&['room','race'].includes(mode)){setMode('lobby');toast('Connection lost. Rejoining available lobbies.');}setTimeout(connect,2000);};
- socket.onmessage=e=>message(JSON.parse(e.data));
+ if(navigator.onLine===false&&builtGame){setNetwork(false);setTimeout(connect,3500);return;}
+ try{
+  socket=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host);
+  socket.onopen=()=>setNetwork(true);
+  socket.onclose=()=>{setNetwork(false);abandonOnline();setTimeout(connect,3500);};
+  socket.onmessage=e=>message(JSON.parse(e.data));
+ }catch{setNetwork(false);setTimeout(connect,3500);}
 }
 function send(m){
+ if(!networkAvailable){
+  if(m.type==='leave')abandonOnline();
+  else if(m.type!=='input')toast('Connect to the internet for public multiplayer.');
+  return;
+ }
  if(hosted){if(m.type==='input')cloudInput=m;else cloudQueue.push(m);return;}
- if(socket?.readyState===1)socket.send(JSON.stringify(m));else toast('Server unavailable');
+ if(socket?.readyState===1)socket.send(JSON.stringify(m));else setNetwork(false);
 }
+function workerVersion(worker){
+ return new Promise(resolve=>{
+  if(!worker){resolve(null);return;}
+  const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(null);},2500);
+  channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data?.ready?e.data.build:null);};
+  try{worker.postMessage({type:'NEON_OFFLINE_VERSION'},[channel.port2]);}catch{clearTimeout(timer);channel.port1.close();resolve(null);}
+ });
+}
+async function inspectOfflineWorker(){
+ if(!builtGame||!navigator.serviceWorker)return;
+ const version=await workerVersion(navigator.serviceWorker.controller||offlineRegistration?.active);
+ if(version){cachedBuild=version;offlinePreparing=version!==document.querySelector('meta[name="neon-build"]')?.content;offlineUnsupported=false;}
+ refreshOfflineBadge();
+}
+const observedWorkers=new WeakSet();
+function observeOfflineRegistration(registration){
+ if(!registration)return;offlineRegistration=registration;
+ const watch=()=>{
+  const worker=registration.installing||registration.waiting;
+  if(!worker||observedWorkers.has(worker))return;
+  observedWorkers.add(worker);offlinePreparing=true;refreshOfflineBadge();
+  worker.addEventListener('statechange',()=>{
+   if(worker.state==='activated')inspectOfflineWorker();
+   if(worker.state==='redundant'){offlinePreparing=false;inspectOfflineWorker();}
+  });
+ };
+ registration.addEventListener('updatefound',watch);watch();inspectOfflineWorker();
+}
+async function installOffline(){
+ if(!builtGame)return;
+ refreshOfflineBadge();
+ if(!('serviceWorker' in navigator)||!window.isSecureContext){offlineUnsupported=true;offlinePreparing=false;refreshOfflineBadge();return;}
+ navigator.serviceWorker.addEventListener('controllerchange',inspectOfflineWorker);
+ try{
+  const existing=await navigator.serviceWorker.getRegistration('./');if(existing)observeOfflineRegistration(existing);
+  if(navigator.onLine!==false){const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});if(reg!==existing)observeOfflineRegistration(reg);}
+  navigator.serviceWorker.ready.then(reg=>{offlineRegistration=reg;inspectOfflineWorker();}).catch(()=>{});
+  await inspectOfflineWorker();
+ }catch{offlinePreparing=false;await inspectOfflineWorker();}
+}
+window.addEventListener('offline',()=>{if(hosted||builtGame){cloudRequest?.abort();setNetwork(false);abandonOnline();}refreshOfflineBadge();});
+window.addEventListener('online',()=>{if(hosted){clearTimeout(cloudTimer);cloudPoll();}if(offlineRegistration){offlineRegistration.update().catch(()=>{});}else if(builtGame)installOffline();checkUpdate();});
 function readProfile(){
  try{const p=JSON.parse(localStorage.getItem('neonProgress')||'{}');return {credits:Math.max(0,Math.floor(Number(p.credits)||0)),round:Math.max(1,Math.min(8,Math.floor(Number(p.round)||1))),upgrades:normalizeUpgrades(p.upgrades),ability:normalizeAbility(p.ability),autoGo:p.autoGo!==false,autoDrift:Boolean(p.autoDrift),champion:Boolean(p.champion),awards:Array.isArray(p.awards)?p.awards.slice(-25):[]};}catch{return {credits:0,round:1,upgrades:normalizeUpgrades(),ability:'launcher',autoGo:true,autoDrift:false,champion:false,awards:[]};}
 }
@@ -213,6 +299,7 @@ const upgradeNames={engine:['Power unit','Better acceleration'],aero:['Aero pack
 function selectHubTab(tab){for(const b of document.querySelectorAll('[data-hub-tab]'))b.setAttribute('aria-pressed',String(b.dataset.hubTab===tab));for(const section of document.querySelectorAll('[data-hub-section]'))section.classList.toggle('hidden',section.dataset.hubSection!==tab);scheduleLayout();}
 for(const b of document.querySelectorAll('[data-hub-tab]'))b.onclick=()=>selectHubTab(b.dataset.hubTab);
 function refreshRaceHub(){
+ updateOnlineControls();
  $('wallet').textContent=profile.credits.toLocaleString()+' CR';$('raceCarName').textContent=carSpec.body;
  const p=carPerformance(carSpec,profile.upgrades);$('carStats').textContent=p.mass+' kg  •  Cd '+p.drag.toFixed(2)+'  •  '+Math.round(BASE_SPEED*3.6)+' km/h base';
  $('tournamentName').textContent=profile.champion?'Grand Prix · Champion':'Grand Prix · Round '+profile.round+' / 8';$('tournamentInfo').textContent=profile.champion?'Replay the final round':'Difficulty '+profile.round+' · Win to unlock next round';
@@ -228,7 +315,7 @@ $('closeSettings').onclick=()=>setMode('lobby');
 function driver(){return {name:$('name').value||'Racer',car:carSpec,ability:profile.ability,upgrades:profile.upgrades,autoDrift:profile.autoDrift};}
 function prizeFor(place,count,round=1){return Math.max(75,Math.round((count-place+1)*105+Math.max(0,round-1)*60+(place===1?350:0)));}
 function awardOnline(m){const me=m.players.find(p=>p.id===myId),key=m.room+'-'+m.start;if(!me||me.finish===null||m.players.length<2||profile.awards.includes(key))return;const place=rankDrivers(m.players).findIndex(p=>p.id===myId)+1,prize=prizeFor(place,m.players.length);profile.credits+=prize;profile.awards.push(key);profile.awards=profile.awards.slice(-25);saveProfile();toast('Race prize +'+prize+' CR');}
-function drawRooms(){$('rooms').replaceChildren();if(!roomList.length){$('rooms').textContent='No active public rooms. Create one!';return;}for(const r of roomList){const row=document.createElement('div');row.className='row';const info=document.createElement('span');info.textContent=r.name+' · '+r.count+'/8 · '+r.phase;const b=document.createElement('button');b.textContent='Join';b.disabled=r.phase!=='waiting'||r.count>=8;b.onclick=()=>send({type:'join',room:r.id,...driver()});row.append(info,b);$('rooms').append(row);}}
+function drawRooms(){$('rooms').replaceChildren();if(!networkAvailable){$('rooms').textContent='Offline · reconnect to discover public lobbies';return;}if(!roomList.length){$('rooms').textContent='No active public rooms. Create one!';return;}for(const r of roomList){const row=document.createElement('div');row.className='row';const info=document.createElement('span');info.textContent=r.name+' · '+r.count+'/8 · '+r.phase;const b=document.createElement('button');b.textContent='Join';b.disabled=r.phase!=='waiting'||r.count>=8;b.onclick=()=>send({type:'join',room:r.id,...driver()});row.append(info,b);$('rooms').append(row);}}
 function drawRoom(){if(!state)return;$('roomTitle').textContent=state.name;$('roomStatus').textContent=state.phase==='finished'?'Race results':'Waiting for racers · 3 laps';$('players').replaceChildren();for(const p of rankDrivers(state.players)){const row=document.createElement('div');row.className='row';const text=document.createElement('span');text.textContent=p.name+(p.id===myId?' (you)':'');const detail=document.createElement('span');detail.textContent=p.finish!==null?(p.finish/1000).toFixed(2)+'s':state.phase==='finished'?'DNF':p.car.body;row.append(text,detail);$('players').append(row);}$('start').hidden=state.host!==myId;$('start').textContent=state.phase==='finished'?'Race again':'Start race';}
 $('create').onclick=()=>send({type:'create',roomName:$('roomName').value,...driver()});$('start').onclick=()=>send({type:state?.phase==='finished'?'reset':'start'});$('leave').onclick=()=>{send({type:'leave'});state=null;setMode('lobby');};let selectedTarget=null,predicted=null,lastPredictionSnapshot=0,joystickInput={x:0,y:0},localRaceElapsed=0,localPrize=0;
 const discMeshes=new Map(),mapCanvas=$('raceMap'),mapCtx=mapCanvas.getContext('2d');
@@ -355,12 +442,12 @@ function frame(now){requestAnimationFrame(frame);const realDt=Math.min((now-last
  if(mode==='race'){dash.scale.set(phonePortrait?.72:1,phonePortrait?.66:1,1);dash.position.y=phonePortrait?-.18:0;hoodMaterial.color.set(carSpec.color);raceFrame(realDt,now);}renderer.render(scene,camera);}
 let loadedVersion=document.querySelector("meta[name=neon-build]")?.content||null,availableVersion=null,versionChecking=false;
 async function checkUpdate(){
- if(!hosted||versionChecking)return;versionChecking=true;
+ if(navigator.onLine===false)return;if(builtGame&&!cachedBuild){if(offlineRegistration)offlineRegistration.update().catch(()=>{});else installOffline();}if(!hosted||versionChecking)return;versionChecking=true;
  try{
   const r=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const data=await r.json();if(typeof data.version!=='string')return;
   if(!loadedVersion)loadedVersion=data.version;
   availableVersion=data.version===loadedVersion?null:data.version;
-  if(availableVersion&&mode==='title'){
+  if(availableVersion&&mode==='title'){offlineRegistration?.update().catch(()=>{});
    let last=null;try{last=JSON.parse(sessionStorage.getItem('neonUpdateAttempt')||'null');}catch{}
    if(last?.version===availableVersion&&Date.now()-last.at<20000)return;
    sessionStorage.setItem('neonUpdateAttempt',JSON.stringify({version:availableVersion,at:Date.now()}));
@@ -372,7 +459,9 @@ setInterval(checkUpdate,45000);document.addEventListener("visibilitychange",()=>
 requestAnimationFrame(frame);
 window.addEventListener('resize',scheduleLayout);window.visualViewport?.addEventListener('resize',scheduleLayout);touchDevice.addEventListener?.('change',scheduleLayout);
 if('ResizeObserver' in window){const observer=new ResizeObserver(scheduleLayout);for(const element of [canvas,document.querySelector('header'),$('panel'),$('garage'),$('lobby'),$('room')])observer.observe(element);}
-setMode('title');updateLayout();
+setMode('title');updateLayout();updateOnlineControls();refreshOfflineBadge();installOffline();
+
+
 
 
 

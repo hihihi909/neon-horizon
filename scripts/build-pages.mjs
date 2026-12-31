@@ -15,4 +15,9 @@ for(const file of (await readdir('_site')).filter(name=>name.endsWith('.js'))){
  if(source!==revised)await writeFile('_site/'+file,revised);
 }
 await writeFile('_site/version.json',JSON.stringify({version}));
+const files=(await readdir('_site')).filter(name=>name.endsWith('.js')&&name!=='sw.js');
+const offlineAssets=['index.html','version.json','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','style.css?v='+assetVersion,...files.map(name=>name+'?v='+assetVersion)];
+const workerTemplate=await readFile('scripts/offline-worker.js','utf8');
+await writeFile('_site/sw.js',workerTemplate.replace('__NEON_BUILD__',version).replace('__NEON_ASSETS__',JSON.stringify(offlineAssets)));
 await writeFile('_site/.nojekyll','');
+

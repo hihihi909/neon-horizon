@@ -23,3 +23,9 @@ iPhone/iPad: drag the joystick horizontally to steer and pull it down to brake. 
 Run npm install then npm start. Open http://localhost:8080. Local players on the same server can share WebSocket lobbies. GitHub Pages uses the hosted public race service for live multiplayer.
 
 The browser checks published build metadata and loads a newer version on the main menu without interrupting races or car creation.
+
+## Offline play
+
+Open the GitHub Pages game once while connected and wait until the main menu says **Offline ready**. On iPhone or iPad, you can also use Safari's Share menu and Add to Home Screen, then open the installed game once online.
+
+After the offline download completes, the car creator, saved car, solo practice, bot races, tournaments, energy/disc mechanics, settings and upgrades work without internet. Your car and progression remain in local browser storage. Public lobbies reconnect when an internet connection is available. Clearing the browser's site data removes both the offline download and locally saved progress.
