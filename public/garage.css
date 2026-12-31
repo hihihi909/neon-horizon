@@ -1,0 +1,164 @@
+/* Saved cars share the main menu panel and the live 3D turntable. */
+.collection-links,.collection-top,.collection-actions,.studio-save,.legend-head,#removeControls{
+ display:flex;align-items:center;justify-content:space-between;gap:9px;
+}
+#panel .collection-links button{
+ font-size:14px;min-height:43px;padding:8px 5px;letter-spacing:0;
+ border:1px solid #353d48;background:#12171f;border-radius:14px;margin-top:12px;
+}
+#panel #myGarage{color:#ddfbff}
+body[data-mode="title"] #toast{bottom:auto;top:calc(85px + var(--safe-top));pointer-events:none}
+#garageCount{margin-left:2px;color:#ade7ed;display:inline-block;border-radius:50px;background:#22353d;padding:3px 7px;font-size:12px}
+#panel:not(.show-collection) #collection,
+#panel.show-collection>:not(#collection),
+#collection [hidden],#garage [hidden]{display:none!important}
+#panel.show-collection{overflow:auto}
+#collection h2{margin:5px 0 6px;font-weight:730;letter-spacing:-1.1px}
+#collection .collection-copy{margin:0 0 12px;font-size:14px}
+#collectionRows{overflow:auto;max-height:clamp(85px,29dvh,410px);overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#37434e transparent;touch-action:pan-y}
+.collection-item{
+ display:flex;align-items:center;justify-content:flex-start;gap:14px;margin:0 0 6px;
+ border-radius:15px;border:1px solid #323842;box-shadow:none;background:#11151c;color:#dce4eb;padding:11px 13px;
+ text-align:left;min-height:65px;overflow:hidden;
+}
+.collection-item[aria-pressed=true]{background:linear-gradient(105deg,#1c333b,#17292f);border-color:#83c9d0}
+.collection-item strong,.collection-item small{display:block}
+.collection-item span{min-width:0}
+.collection-item strong{font-size:17px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.collection-item small{font-size:12px;font-weight:500;color:#aec0ca;margin-top:3px}
+.collection-item i{
+ width:34px;flex-shrink:0;height:34px;border:1px solid #ffffff33;border-radius:50%;
+ background:linear-gradient(145deg,#ffffff5e 0%,transparent 40%,var(--accent) 41% 48%,transparent 50%,#0008),var(--paint);
+ box-shadow:inset 0 0 3px #fff4,0 2px 9px #0005;
+}
+.collection-item b{margin-left:auto;color:#b6eff6;font-size:20px;font-weight:500}
+.collection-actions button{min-height:48px;margin-top:9px;border-radius:15px;padding:8px}
+.collection-actions button:first-child{flex:0 0 41%}
+#collection .text-button{min-height:40px;font-size:14px;font-weight:600;letter-spacing:0}
+#collection #collectionRemove{margin:6px auto 0;color:#b3bfce;font-size:13px}
+#removeControls{margin-top:8px;font-size:13px}
+#removeControls button{width:auto;min-height:40px;padding:8px 13px;margin:0;font-size:13px}
+#confirmRemove{color:#ffd7d7;background:#562d34}
+.legend-head h2{min-width:0;line-height:1.1}
+#showLegends{font-size:13px;letter-spacing:0;color:#f0ca8b;flex-shrink:0;padding:10px 0}
+#typeStep.legendary .design-select{background:linear-gradient(140deg,#2c251d,#19191e);border-color:#594935}
+#typeStep.legendary #designNumber,#typeStep.legendary .design-grid button span{color:#ffd799}
+#typeStep.legendary .design-grid button.selected{background:#332d25;border-color:#f3c989}
+#typeStep.legendary .design-grid button.selected small{color:#f8ddbb}
+#typeStep.legendary #nextStep:disabled{background:#2c2823;color:#ffe2b5;opacity:1;justify-content:center}
+#typeStep.legendary .design-select strong{color:#fbebcc}
+
+/* A fixed-width segmented control keeps every studio section in thumb reach. */
+#dimensionStep .creator-copy{display:none}
+#dimensionStep .studio-nav,#dimensionStep #dimensionTabs{
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;border-radius:13px;background:#252a32;padding:3px;margin:10px 0;
+}
+#dimensionStep .studio-nav button,#dimensionStep #dimensionTabs button{
+ padding:7px 0;margin:0;min-height:37px;background:transparent;color:#b7c3d0;
+ font-size:13px;border-radius:10px;font-weight:650;box-shadow:none;transition:transform .14s;
+}
+#dimensionStep .studio-nav button[aria-pressed=true]{background:#c2eaf0;color:#0d2127;box-shadow:0 2px 4px #0006}
+#dimensionStep #dimensionTabs{grid-template-columns:repeat(3,minmax(0,1fr));background:#0c1017;border:1px solid #2c3038;margin:0 0 10px}
+#dimensionStep #dimensionTabs button{min-height:34px;font-size:12px}
+#dimensionStep #dimensionTabs button[aria-pressed=true]{background:#343f4c;color:#fff}
+#dimensionStep .dimension-group{display:none;min-height:auto;margin:0;padding:0;border:none}
+#dimensionStep .dimension-group.dimension-section-active{display:block}
+#dimensionStep .dimension-group h3{display:none}
+#dimensionStep .dimension-control{min-height:46px;align-items:center;gap:0}
+#dimensionStep .dimension-control input[type=range]{height:26px}
+#studioPages{min-height:200px}
+#dimensionStep .studio-grid,#dimensionStep .paint-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;min-height:auto;margin:0;padding:0;border:none}
+#dimensionStep .studio-grid label,#dimensionStep .paint-row label{
+ flex-direction:column;align-items:stretch;justify-content:start;margin:0;font-size:13px;color:#c8d6e0;gap:5px;
+}
+#dimensionStep .studio-grid select,#dimensionStep .paint-row input,#garageName{
+ border-radius:11px;max-width:none;width:100%;height:44px;background:#12171e;
+ color:#f0f7f9;font-size:15px;padding:8px 10px;cursor:pointer;
+}
+#dimensionStep .paint-row input{padding:3px}
+#dimensionStep .paint-row input::-webkit-color-swatch{border-radius:6px;border:0}
+.paint-presets{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0 9px}
+.paint-presets button{
+ background:linear-gradient(127deg,#ffffff4f,transparent 52%,var(--light-color) 53% 62%,transparent 64%,#0009),var(--body-color);
+ margin:0;min-height:36px;border:1px solid #ffffff33;border-radius:11px;padding:0;box-shadow:none;
+}
+.wheel-demo{display:flex;align-items:center;justify-content:center;background:radial-gradient(#24313b,#090d12);border-radius:14px;margin-bottom:9px}
+.wheel-demo svg{display:block;width:100%;height:111px}
+#garageName{flex:1;min-width:0;height:40px;cursor:text}
+#garageName::placeholder{color:#9faabb}
+.studio-save{margin:9px 0 4px}
+#saveCopy{font-size:13px;min-height:42px;font-weight:600;letter-spacing:0;flex-shrink:0}
+#dimensionStep .creator-actions{position:static;padding:3px 0 0;margin:0;background:transparent}
+#dimensionStep .creator-actions button{margin:0;height:49px;border-radius:14px;justify-content:center;padding:7px}
+.wind-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.wind-stats div{padding:13px 5px;background:linear-gradient(145deg,#15262f,#121920);border:1px solid #2c434d;border-radius:12px;color:#adc6d3;text-align:center;font-size:12px}
+.wind-stats strong{display:block;color:#cdffff;font-size:19px;margin-top:5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.shape-stats{margin-top:12px}
+.shape-stats strong{font-size:16px}
+.wind-slider{display:grid;grid-template-columns:auto auto;gap:6px;margin:14px 0 1px}
+.wind-slider output{font-variant-numeric:tabular-nums;color:#a8e7f2}
+#windTest{grid-column:1/-1;accent-color:#a8e7f2;width:100%;max-width:100%;height:31px;margin:0;touch-action:none}
+#aeroDelta{font-size:13px;margin:3px 0}
+@media(pointer:coarse){
+ #dimensionStep .studio-grid select,#garageName{font-size:16px}
+ #dimensionStep .studio-nav button,#dimensionStep #dimensionTabs button{min-height:38px}
+ #studioPages{min-height:220px}
+}
+@media(max-width:760px) and (orientation:portrait){
+ #garage.dimension-mode{
+  height:min(471px,calc(60dvh - var(--safe-bottom)));
+  max-height:calc(60dvh - var(--safe-bottom));padding-top:10px;
+ }
+ #garage.dimension-mode .creator-top{margin-bottom:2px}
+ #garage.dimension-mode .progress-track{flex:none;margin-bottom:2px}
+ #garage.dimension-mode #dimensionStep h2{font-size:22px;margin:5px 0 2px}
+ #dimensionStep .studio-nav{margin:6px 0 9px}
+ #dimensionStep .studio-grid{gap:8px}
+ #dimensionStep #dimensionTabs{margin-bottom:5px}
+ #studioPages{flex:1;min-height:40px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;touch-action:pan-y}
+ #dimensionStep .dimension-control{min-height:44px;height:44px}
+ #dimensionStep .dimension-control input[type=range]{height:28px}
+ #dimensionStep .paint-row input{height:41px}
+ #garageName{height:41px}
+ .studio-save{margin:6px 0 4px}
+ #collectionRows{max-height:max(76px,min(27dvh,calc(57dvh - 217px - var(--safe-bottom))))}
+}
+@media(max-width:760px) and (max-height:775px) and (orientation:portrait){
+ #garage.dimension-mode{height:calc(61dvh - var(--safe-bottom));max-height:calc(61dvh - var(--safe-bottom));padding:7px 13px}
+ #garage.dimension-mode .creator-top .text-button{min-height:33px}
+ #garage.dimension-mode #dimensionStep h2{display:none}
+ #dimensionStep .studio-nav{margin:4px 0 7px}
+ #dimensionStep .studio-nav button,#dimensionStep #dimensionTabs button{min-height:35px;font-size:12px}
+ #dimensionStep .creator-actions button{height:44px;min-height:44px}
+ #dimensionStep .dimension-control{min-height:41px;height:41px}
+ #garageName{height:37px}
+ #dimensionStep .paint-row input{height:35px}
+ #dimensionStep .paint-presets{margin:5px 0}
+ #dimensionStep .studio-grid select{height:39px}
+ #studioCabin svg{height:89px}
+ #panel .collection-links button{margin-top:7px}
+ #garage.dimension-mode+#previewControls .view-controls{
+  position:absolute;inset:0;justify-content:space-between;pointer-events:none;border:none;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;
+ }
+ #garage.dimension-mode+#previewControls .view-controls button{pointer-events:auto;background:#24303cc9}
+ #garage.dimension-mode+#previewControls .view-controls div{align-self:flex-end;margin-bottom:4px}
+ #garage.dimension-mode+#previewControls .preview-status{display:none}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:550px){
+ #garage.dimension-mode .creator-top .text-button{min-height:28px}
+ #garage.dimension-mode #dimensionStep h2{display:none}
+ #dimensionStep .studio-nav{margin:4px 0 7px}
+ #dimensionStep .studio-nav button,#dimensionStep #dimensionTabs button{min-height:35px;font-size:12px}
+ #dimensionStep .creator-actions{padding:5px 0}
+ #dimensionStep .creator-actions button{height:43px}
+ #studioPages{min-height:172px}
+ .legend-head h2{font-size:19px}
+ #panel .collection-links button{margin-top:6px}
+ #collectionRows{max-height:35dvh}
+ body[data-mode="title"] #toast{left:auto;right:calc(12px + var(--safe-right));top:calc(48px + var(--safe-top));max-width:48vw}
+}
+@media(min-width:761px) and (max-width:925px){
+ #dimensionStep .studio-nav button{font-size:11px}
+ .legend-head h2{font-size:21px}
+ .wind-stats strong{font-size:15px}
+}

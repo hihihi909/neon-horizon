@@ -1,31 +1,53 @@
-# Neon Horizon — Grand Prix
+# Neon Horizon 2.0 · Grand Prix
 
-A first-person 3D futuristic racing game with a 50-design car creator and a 1.2 km circuit featuring multiple turns, elevation and a start/finish complex.
+[Play on GitHub Pages](https://hihihi909.github.io/neon-horizon/)
 
-## Play
+Create a car or pick one in **My garage**, then open **Play as Saved Car**. The circuit selector changes tracks for local races and hosted lobbies. Try **Quick race** for a three-lap run against bots, or finish **Solo practice** twice to chase a ghost of your first run. The ghost is updated whenever you set a new personal best on that track.
 
-https://hihihi909.github.io/neon-horizon/
+## What's new
 
-Create and save a car, then choose a power-up and race online in public lobbies, enter the eight-round bot tournament, try a quick bot race, or practice alone.
+- Every car's standard maximum speed is down from 295 to **173 km/h**. Boost reaches **212 km/h**. Extra speed from a slipstream, Overdrive or a shortcut is temporary. Small stick movements are gentler, releasing the stick straightens the car, and Settings lets you change the response without losing full steering.
+- Five new tracks join Neon Grand Prix. Race on the rooftops in Neon Tokyo, above the clouds in Sky Circuit, through glass tunnels in Underwater Grid or upside down in Zero Gravity. In Volcano Run the right-hand gold lane provides extra speed. Move left before the bridge turns red and falls.
+- Cars pick up damage in crashes. A pit stop repairs the car, charges the battery and fits your chosen tyres in three seconds. Request a stop at least 48 metres before the finish line. The car enters the pit automatically. Wet tyres help in rain and thunderstorms, while slick tyres are faster through dry corners.
+- Use **Powers** to choose disc launcher or contact discs, plus a special ability. Shield prevents energy theft. Reflector returns shots. EMP stops nearby boosts. Magnet drains nearby rivals. Overdrive converts your remaining energy into speed. Each power has an 18-second cooldown.
+- Follow another car closely to draft. Turn on **Auto drift** and steer into bends to earn energy while staying on track. Bots can take defensive lines, overtake, pit and make mistakes. Each tournament win makes the next round harder.
+- Build a collection with 50 standard designs, 5 legends, animated finishes, tyre trails, wheels, lights, wings, body kits and custom cockpits. Win Grand Prix rounds 1, 3, 5, 7 and 8 to unlock the legends. The Aero wind tunnel estimates drag and downforce from the game's handling model.
+- The cockpit has a working steering wheel, digital instruments and rear-view mirror. Rain beads, crash movement and speed-dependent blur accompany the race. Use Settings to adjust effects. Vibration is available on supported browsers. Select **Finish replay** after racing to watch your final seconds.
 
-All cars share the same base top-speed limit. Saved dimensions determine estimated mass, drag, and downforce, which affect acceleration, braking and cornering. Earn virtual credits from completed races and use them in the Upgrades tab. Credits, upgrades, saved cars, settings and tournament progress are stored in the current browser.
+## Controls
 
-- Disc launcher: select a target ahead, then launch a straight projectile. A moving target can evade it.
-- Contact discs: physical contact transfers energy from other racers.
-- Boost: use stored energy to temporarily exceed base speed.
+| Action | Touch | Keyboard |
+| --- | --- | --- |
+| Steer | Drag left or right | A/D or arrows |
+| Accelerate | Automatic, or push up | Automatic, or W |
+| Brake | Pull down | S or down |
+| Boost | Hold Boost | Hold Shift |
+| Choose target and fire | Target, then Disc | T, then Q or Space |
+| Special ability | Named power button | E |
+| Request pit stop | Pit, then select tyres | P, then select tyres |
 
-Desktop: auto acceleration is enabled by default. A/D or left/right steer, S/down brakes, Shift boosts, T selects a target, Q or Space fires a disc. Settings includes auto acceleration and auto drift.
+## Online racing
 
-iPhone/iPad: drag the joystick horizontally to steer and pull it down to brake. Use the on-screen boost and disc buttons. Safari's Add to Home Screen provides an app icon and standalone display.
+- Public lobbies support up to eight drivers. **Invite only** creates a private quick or team race. Share the eight-character code with friends.
+- **Ranked** and **Weekly cup** require two separate driver profiles. Earn up to 60 points per ranked finish, advancing from Bronze to Legendary every 200 points. The weekly cup ranks the fastest three-lap time, with a new circuit every Monday at 00:00 UTC.
+- **Ranks** shows your driver code, worldwide positions and a Friends table. Add a driver by code or follow them from the standings. Friends are saved locally. Competitive results display the driver's chosen name, code and performance publicly.
+- **Team race** divides drivers evenly between Azure and Solar. Blue markers identify teammates. Earn points by finishing higher, then split the team's prize. **Team vs bots** works offline.
+- Leaving during a competitive countdown now returns the remaining drivers to the lobby. Finished drivers stay on the results screen after leaving. Empty private rooms no longer accept old codes.
 
-## Run locally
+## Offline play and updates
 
-Run npm install then npm start. Open http://localhost:8080. Local players on the same server can share WebSocket lobbies. GitHub Pages uses the hosted public race service for live multiplayer.
+Open the game online and wait for **Offline ready**. On iPhone or iPad, you can use Safari's Add to Home Screen and open the installed game once online. All tracks, garage features, the theme park, solo ghosts, local bot modes and upgrades are available offline. Internet is required for live opponents, standings and new editions.
 
-The browser checks published build metadata and loads a newer version on the main menu without interrupting races or car creation.
+Your garage, credits, tournament progress, settings, ghost records and driver identity stay in this browser. Clearing site data removes them. The service stores competitive results by driver code. New builds load at the main menu, outside races and the car creator.
 
-## Offline play
+## Development
 
-Open the GitHub Pages game once while connected and wait until the main menu says **Offline ready**. On iPhone or iPad, you can also use Safari's Share menu and Add to Home Screen, then open the installed game once online.
+Use Node.js 22.13 or later. Run `npm ci`, `npm test` and `npm start`, then visit http://localhost:8080. Local WebSocket clients share the same simulation and leaderboard queries as the hosted service, using a local SQLite file.
 
-After the offline download completes, the car creator, saved car, solo practice, bot races, tournaments, energy/disc mechanics, settings and upgrades work without internet. Your car and progression remain in local browser storage. Public lobbies reconnect when an internet connection is available. Clearing the browser's site data removes both the offline download and locally saved progress.
+`npm run build` prepares the versioned offline build in `_site`. GitHub Actions publishes it when main changes. The hosted HTTP service has a separate deployment. To bundle it, run `node scripts/build-service.mjs <race-service-checkout>` and deploy that checkout with its D1 migrations. Publish matching service and game versions when changing the race protocol.
+
+## Ideas for the next edition
+
+- A short joystick tutorial with a braking practice lane.
+- A dry versus wet lap comparison with a corner-by-corner time breakdown.
+- A replay camera that can follow any driver in a finished race.

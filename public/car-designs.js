@@ -17,7 +17,25 @@ const TRIMS=[
  {name:'X',width:.16,length:.20,height:.17,spoiler:0,nose:.96},
  {name:'RS',width:.20,length:.09,height:-.03,spoiler:2,nose:.68}
 ];
-export const DESIGN_COUNT=50;
+// The original design ids retain their meaning in saved cars and replays.
+export const LEGENDS=[
+ {name:'Nova GT',wins:1,layout:'wedge',width:2.06,front:1.84,rear:1.51,height:1.06,frontHeight:.48,rearHeight:.73,wheel:.4,spoiler:2,light:'#7cffe5'},
+ {name:'Halo R',wins:3,layout:'roadster',width:1.97,front:1.42,rear:1.64,height:1.08,frontHeight:.58,rearHeight:.69,wheel:.42,spoiler:1,light:'#e2b0ff'},
+ {name:'Ion X',wins:5,layout:'track',width:2.13,front:1.96,rear:1.82,height:1.01,frontHeight:.45,rearHeight:.64,wheel:.43,spoiler:2,light:'#7ee8ff'},
+ {name:'Talon V',wins:7,layout:'muscle',width:2.15,front:1.93,rear:1.31,height:1.27,frontHeight:.76,rearHeight:.81,wheel:.45,spoiler:2,light:'#ff7f66'},
+ {name:'Helios',wins:8,layout:'wedge',width:2.24,front:1.97,rear:1.74,height:1.04,frontHeight:.43,rearHeight:.73,wheel:.43,spoiler:2,light:'#ffcc68'}
+];
+export const DESIGN_COUNT=50+LEGENDS.length;
+export const CAR_FINISH={
+ wheels:['Glow','Alloy','Sport','Turbine','Disc'],
+ paint:['Metallic','Pulse','Spectrum'],
+ trail:['Off','Neon','Prism'],
+ lights:['Stock','Halo','Blades','Matrix','Beam'],
+ wing:['Stock','None','Lip','GT','Twin'],
+ aeroKit:['Stock','Street','Circuit'],
+ steering:['Formula','Round','Yoke'],
+ dashboard:['Ice','Amber','Violet']
+};
 export const DIMENSIONS=[
  {key:'height',label:'Overall height',min:.85,max:2.25,step:.05,group:'Overall'},
  {key:'frontWidth',label:'Width',min:1.35,max:2.6,step:.05,group:'Front'},
@@ -28,14 +46,22 @@ export const DIMENSIONS=[
 ];
 export function design(index){
  const i=Math.max(0,Math.min(DESIGN_COUNT-1,Math.floor(Number(index)||0))),family=FAMILIES[Math.floor(i/5)],trim=TRIMS[i%5];
+ if(i>=50){
+  const car=LEGENDS[i-50];
+  return {...car,index:i,category:'Legendary',frontWidth:car.width,frontLength:car.front,rearLength:car.rear};
+ }
  return {...family,index:i,name:family.name+' '+trim.name,category:family.category,frontWidth:family.width+trim.width,frontLength:family.front+trim.length,rearLength:family.rear+trim.length*.7,height:family.height+trim.height,frontHeight:family.frontHeight+trim.height*.55,rearHeight:family.rearHeight+trim.height*.55,spoiler:Math.max(family.spoiler,trim.spoiler),nose:trim.nose,wheel:family.wheel+(i%5)*.009};
 }
 const round=v=>Math.round(v*100)/100;
 export function normalizeCar(value={}){
+ if(!value||typeof value!=='object')value={};
  const legacy={Pulse:0,Apex:5,Vector:10};
- const d=design(value.design??legacy[value.body]??0),spec={design:d.index,body:d.name,color:/^#[0-9a-f]{6}$/i.test(value.color)?value.color:'#252933',accent:/^#[0-9a-f]{6}$/i.test(value.accent)?value.accent:'#d9f5ff',wheels:['Glow','Alloy','Sport'].includes(value.wheels)?value.wheels:'Glow'};
+ const d=design(value.design??legacy[value.body]??0);
+ const color=(v,fallback)=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v:fallback;
+ const spec={design:d.index,body:d.name,color:color(value.color,'#252933'),accent:color(value.accent,'#d9f5ff')};
+ for(const [key,options] of Object.entries(CAR_FINISH))spec[key]=options.includes(value[key])?value[key]:options[0];
  for(const {key,min,max} of DIMENSIONS){const n=Number(value[key]);spec[key]=round(Number.isFinite(n)?Math.max(min,Math.min(max,n)):d[key]);}
  return spec;
 }
-export function applyDesign(spec,index){const d=design(index);return normalizeCar({...d,design:d.index,color:spec.color,accent:spec.accent,wheels:spec.wheels});}
+export function applyDesign(spec,index){const d=design(index);return normalizeCar({...spec,...d,design:d.index});}
 

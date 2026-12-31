@@ -1,8 +1,8 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="neon-build" content="dev"><meta name="theme-color" content="#030305"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Neon Horizon"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png"><title>Neon Horizon</title><link rel="stylesheet" href="./style.css?v=grandprix1"></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="neon-build" content="dev"><meta name="theme-color" content="#030305"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Neon Horizon"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png"><link rel="icon" href="./icon-192.png"><title>Neon Horizon</title><link rel="stylesheet" href="./style.css?v=grandprix1"><link rel="stylesheet" href="./garage.css"><link rel="stylesheet" href="./edition.css"></head><body>
 <canvas id="world"></canvas><header><div class="brand"><span class="logo">◈</span> NEON<span>HORIZON</span><small>THE AFTERDARK PARK</small></div><div id="net">Connecting</div></header>
 <div id="hud"><span id="objective"></span><div id="speed"></div><button id="parkMenu" class="hidden secondary" aria-label="Return to menu">Menu</button></div><div id="cross">+</div><div id="hint"></div>
-<main id="panel" class="menu-panel"><div class="eyebrow">NEON HORIZON · MOTORSPORT</div><h1 id="title">Build.<br> Drive.</h1><p id="description">Create your own machine, then take it to the circuit.</p><div id="actions">
-<button id="createCar" class="menu-action"><span class="action-icon">＋</span><span><strong>Create Car</strong><small>50 designs · Custom dimensions</small></span><span class="action-chevron">›</span></button>
+<main id="panel" class="menu-panel"><div class="eyebrow">GRAND PRIX · EDITION 2.0</div><h1 id="title">Build.<br> Drive.</h1><p id="description">Create your own machine, then take it to the circuit.</p><div id="actions">
+<button id="createCar" class="menu-action"><span class="action-icon">＋</span><span><strong>Create Car</strong><small>50 designs · 5 legends to unlock</small></span><span class="action-chevron">›</span></button>
 <button id="savedCar" class="menu-action secondary"><span class="action-icon">◈</span><span><strong>Play as Saved Car</strong><small id="savedInfo">Save a car to unlock this option</small></span><span class="action-chevron">›</span></button>
 </div><button id="enter" class="menu-park">Explore the theme park</button><div id="offlineBadge" class="offline-badge" role="status" hidden></div></main>
 <div id="garage" class="overlay creator hidden"><div class="creator-top"><button id="backPark" class="text-button" aria-label="Back to menu">‹ MENU</button><span id="stepCounter">1 / 2</span></div><div class="progress-track"><div id="progressFill"></div></div>
@@ -11,28 +11,53 @@
 <div id="previewControls" class="hidden"><div class="preview-heading"><span class="preview-status">● LIVE 3D PREVIEW</span><strong id="previewName">Pulse</strong></div><div class="view-controls"><button id="rotateLeft" aria-label="Rotate car left">⟲</button><div><span id="viewAngle">FRONT 3/4</span><small>Drag the car to rotate</small></div><button id="rotateRight" aria-label="Rotate car right">⟳</button></div></div>
 <div id="lobby" class="overlay hidden race-hub"><div class="hub-head"><div><div class="eyebrow">NEON GRAND PRIX</div><h2>Race centre</h2></div><div id="wallet" class="wallet">0 CR</div></div>
 <div class="hub-car"><strong id="raceCarName">Saved car</strong><div id="carStats"></div></div>
-<section class="hub-section"><h3>Choose your power-up</h3><div class="ability-grid"><button id="launcherAbility" class="ability-card" aria-pressed="true"><b>◉ Disc launcher</b><small>Target a car ahead and fire a straight disc.</small></button><button id="contactAbility" class="ability-card secondary" aria-pressed="false"><b>◈ Contact discs</b><small>Steal energy on physical contact.</small></button></div></section>
-<div class="hub-tabs" role="group" aria-label="Race centre tabs"><button data-hub-tab="race" aria-pressed="true">Race</button><button data-hub-tab="online" aria-pressed="false">Online</button><button data-hub-tab="team" aria-pressed="false">Upgrades</button></div><section class="hub-section" data-hub-section="race"><h3>Tournament</h3><button id="tournament" class="race-choice"><span><b id="tournamentName">Round 1</b><small id="tournamentInfo">Win to unlock faster opponents</small></span><span>›</span></button><button class="secondary" id="bots">Quick race against bots</button><button class="secondary" id="practice">Solo practice</button></section>
-<section class="hub-section hidden" data-hub-section="online"><h3>Online public lobbies</h3><p id="onlineStatus" class="online-status" hidden>Public lobbies are unavailable. Reconnect to race online. Bot races and practice work offline.</p><label>Driver name <input id="name" maxlength="20" placeholder="Racer"></label><label>Lobby name <input id="roomName" maxlength="32" placeholder="Neon Grand Prix"></label><button id="create">Create public lobby</button><div id="rooms"></div></section>
-<section class="hub-section hidden" data-hub-section="team"><h3>Team upgrades</h3><div id="upgradeList"></div></section><div class="hub-footer"><button class="secondary" id="raceSettings">Settings</button><button class="secondary" id="backGarage">Customize car</button><button class="secondary" id="backMenu">Main menu</button></div></div>
-<div id="settingsPanel" class="overlay hidden"><div class="eyebrow">DRIVER ASSISTS</div><h2>Race settings</h2><label class="switch-row">Auto accelerate<input type="checkbox" id="autoGo" checked></label><p>Automatically accelerate. Pull the joystick down or press S to brake.</p><label class="switch-row">Auto drift<input type="checkbox" id="autoDrift"></label><p>Automatically initiate a controlled drift while steering into a corner.</p><button id="closeSettings">Back to race centre</button></div>
-<div id="results" class="overlay hidden"><div class="eyebrow">CHEQUERED FLAG</div><h2 id="resultTitle">Race result</h2><div id="resultPrize" class="wallet"></div><div id="resultRows"></div><button id="raceAgain">Race again</button><button class="secondary" id="resultHub">Race centre</button></div>
-<div id="room" class="overlay hidden"><div class="eyebrow">RACE CONTROL</div><h2 id="roomTitle"></h2><p id="roomStatus"></p><div id="players"></div><button id="start">Start race</button><button class="secondary" id="leave">Leave lobby</button></div>
-<div id="raceHUD" class="hidden"><div class="race-telemetry"><span class="eyebrow">NEON GP</span><div class="race-hud-row"><div id="lap"></div><div id="rank"></div></div><div id="raceSpeed"></div><div class="race-hud-row"><span id="raceGear">GEAR 1</span><span id="raceTime">00:00.000</span></div><div class="energy-title"><span>ENERGY</span><strong id="energyText">35</strong></div><div class="energy-meter"><div id="energyFill"></div></div><div id="raceNotice"></div></div><div id="raceMapWrap"><canvas id="raceMap" width="220" height="155"></canvas><span id="cornerHint">STRAIGHT</span></div><button id="exitRace" class="secondary">Exit</button><div class="controls race-key-help">A/D steer · S brake · Shift boost · T target · Q disc</div></div>
-<div id="raceActions" class="hidden"><div id="targetLabel">NO TARGET AHEAD</div><div class="race-action-row"><button id="targetBtn" aria-label="Select target">TARGET</button><button id="fireBtn" aria-label="Fire disc">◉ DISC</button><button id="boostBtn" aria-label="Hold to boost">⚡ BOOST</button></div></div>
+<div class="hub-tabs" role="group" aria-label="Race centre tabs">
+<button data-hub-tab="race" aria-pressed="true">Race</button><button data-hub-tab="loadout" aria-pressed="false">Powers</button><button data-hub-tab="online" aria-pressed="false">Online</button><button data-hub-tab="ranks" aria-pressed="false">Ranks</button><button data-hub-tab="team" aria-pressed="false">Upgrades</button>
+</div>
+<div id="circuit">
+ <button id="priorTrack" aria-label="Previous track">‹</button>
+ <canvas width="196" height="144" id="routeArt"></canvas>
+ <div><small id="trackIndex"></small><strong id="trackName"></strong><span id="trackHint"></span></div>
+ <button id="nextTrack" aria-label="Next track">›</button>
+</div>
+<section class="hub-section" data-hub-section="race">
+<button id="tournament" class="race-choice"><span><b id="tournamentName">Round 1</b><small id="tournamentInfo">Win to unlock faster opponents</small></span><span>›</span></button>
+<div class="two"><button class="secondary" id="bots">Quick race</button><button class="secondary" id="teamBots">Team vs bots</button></div>
+<button class="secondary" id="practice">Solo practice</button>
+<label class="switch-row">Race my best ghost<input type="checkbox" id="ghostMode" checked></label>
+<div class="fine" id="ghostTime"></div></section>
+<section class="hub-section hidden" data-hub-section="loadout"><h3>Energy discs</h3><div class="ability-grid"><button id="launcherAbility" class="ability-card" aria-pressed="true"><b>◉ Disc launcher</b><small>Target a car ahead and fire a straight disc.</small></button><button id="contactAbility" class="ability-card secondary" aria-pressed="false"><b>◈ Contact discs</b><small>Steal energy on physical contact.</small></button></div>
+
+<h3>Special ability · choose one</h3><div id="powerList"></div>
+<p class="fine">Use your ability with E or the power button. It recharges in 18 seconds. Draft behind a rival for extra speed. Enable auto drift in Settings to gain energy in corners.</p></section>
+<section class="hub-section hidden" data-hub-section="online">
+<p id="onlineStatus" class="online-status" hidden>Reconnect for multiplayer. Bot races and practice work offline.</p>
+<label>Driver name <input id="name" maxlength="20" placeholder="Racer"></label>
+<label>Lobby name <input id="roomName" maxlength="32" placeholder="Neon Grand Prix"></label>
+<label>Race type<select id="event"><option value="open">Quick race</option><option value="ranked">Ranked</option><option value="weekly">Weekly cup</option><option value="teams">Team race</option></select></label>
+<div class="fine" id="eventDetails"></div>
+<label class="switch-row" id="inviteSwitch">Invite only<input type="checkbox" id="privateRoom"></label>
+<button id="create">Create public lobby</button>
+<div class="inline"><input id="inviteCode" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="Invite code" aria-label="Invite code"><button class="secondary" id="joinCode">Join by code</button></div>
+<h3>Public lobbies</h3><div id="rooms"></div></section>
+<section class="hub-section hidden" data-hub-section="ranks">
+<div id="driverRank"></div>
+<div class="inline"><button data-board="global" aria-pressed="true">Global</button><button data-board="friends" aria-pressed="false">Friends</button><button data-board="weekly" aria-pressed="false">Weekly</button></div>
+<div id="friendEntry" class="inline hidden"><input id="friendCode" maxlength="12" placeholder="Driver code" aria-label="Driver code"><button id="addFriend" class="secondary">Add friend</button></div>
+<p class="fine" id="boardGuide"></p><div id="boardRows"></div>
+<button id="refreshBoard" class="secondary">Refresh standings</button></section>
+<section class="hub-section hidden" data-hub-section="team"><h3>Team upgrades</h3><div id="upgradeList"></div></section>
+<div class="hub-footer"><button class="secondary" id="raceSettings">Settings</button><button class="secondary" id="backGarage">Customize car</button><button class="secondary" id="backMenu">Main menu</button></div></div>
+<div id="settingsPanel" class="overlay hidden"><div class="eyebrow">DRIVER ASSISTS</div><h2>Race settings</h2><label class="switch-row">Auto accelerate<input type="checkbox" id="autoGo" checked></label><p>Automatically accelerate. Pull the joystick down or press S to brake.</p><label class="switch-row">Auto drift<input type="checkbox" id="autoDrift"></label><p>Automatically initiate a controlled drift while steering into a corner.</p><label>Steering response <output id="senseLabel"></output></label><input aria-label="Joystick sensitivity" id="sensitivity" type="range" min="40" max="100" step="5"><p>Lower for gentler small turns. A full push always gives full steering.</p>
+<label class="switch-row">Motion blur<input id="blur" type="checkbox"></label><label class="switch-row">Camera movement<input id="shake" type="checkbox"></label><label class="switch-row" id="vibrationSetting">Vibration<input id="vibrate" type="checkbox"></label>
+<button id="closeSettings">Back to race centre</button></div>
+<div id="results" class="overlay hidden"><div class="eyebrow">CHEQUERED FLAG</div><h2 id="resultTitle">Race result</h2><div id="resultPrize" class="wallet"></div><div class="fine" id="finishDetails"></div><div id="resultRows"></div><button id="raceAgain">Race again</button><button class="secondary" id="replayBtn">Finish replay</button><button class="secondary" id="resultHub">Race centre</button></div>
+<div id="room" class="overlay hidden"><div class="eyebrow">RACE CONTROL</div><h2 id="roomTitle"></h2><p id="roomStatus"></p><button class="secondary" hidden id="copyInvite"></button><div id="players"></div><div class="fine" id="onlinePrize"></div><button hidden class="secondary" id="onlineReplay">Finish replay</button><button id="start">Start race</button><button class="secondary" id="leave">Leave lobby</button></div>
+<canvas id="spray"></canvas><div id="mirror"></div>
+<div id="cinema"><div id="shotTitle"></div><button id="skipShot">Skip</button></div>
+<div id="raceHUD" class="hidden"><div class="race-telemetry"><span id="raceCourse" class="eyebrow">NEON GP</span><div class="race-hud-row"><div id="lap"></div><div id="rank"></div></div><div id="raceSpeed"></div><div class="race-hud-row"><span id="raceGear">GEAR 1</span><span id="raceTime">00:00.000</span></div><div class="energy-title"><span>ENERGY</span><strong id="energyText">35</strong></div><div class="energy-meter"><div id="energyFill"></div></div><div id="conditions"></div><div id="raceNotice"></div></div><div id="raceMapWrap"><canvas id="raceMap" width="220" height="155"></canvas><span id="cornerHint">STRAIGHT</span></div><button id="exitRace" class="secondary">Exit</button><div class="controls race-key-help">A/D steer · S brake · Shift boost · T target · Q disc · E power · P pit</div></div>
+<div id="raceActions" class="hidden"><div id="targetLabel">NO TARGET AHEAD</div><div id="pitChoices" class="hidden"><strong>Next pit stop</strong><small>3s · Repair and recharge</small><button data-tyre="slick">Slick tyres</button><button data-tyre="wet">Wet tyres</button><button data-tyre="cancel">Cancel request</button></div>
+<div class="race-action-row"><button id="pitBtn">PIT</button><button id="powerBtn">SHIELD</button></div><div class="race-action-row"><button id="targetBtn" aria-label="Select target">TARGET</button><button id="fireBtn" aria-label="Fire disc">◉ DISC</button><button id="boostBtn" aria-label="Hold to boost">⚡ BOOST</button></div></div>
 <div id="count"></div><div id="touch" aria-label="Touch driving controls"><div class="touch-steer"><button data-key="KeyA" aria-label="Steer left">‹</button><button data-key="KeyD" aria-label="Steer right">›</button></div><button id="interact" aria-label="Interact">E</button><div class="touch-drive"><button data-key="KeyS" aria-label="Brake">BRAKE</button><button data-key="KeyW" aria-label="Accelerate">GO</button></div></div>
 <div id="joystick" class="hidden" aria-label="Steering joystick, pull down to brake"><div id="joystickRing"><div id="joystickKnob"></div></div><span>STEER · PULL DOWN TO BRAKE</span></div><div id="toast"></div>
 <script type="module" src="./game.js?v=grandprix1"></script></body></html>
-
-
-
-
-
-
-
-
-
-
-
-
-
