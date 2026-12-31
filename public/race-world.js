@@ -59,7 +59,7 @@ export function buildRaceWorld(group){
  for(const p of [left,right])box(group,.65,7,.65,p.x,p.y+3.5,p.z,deck,-p.angle);
  box(group,22,.8,.75,a.x,a.y+6.7,a.z,deck,-a.angle);box(group,20,.10,.8,a.x,a.y+6.2,a.z,teal,-a.angle);
  board(group,'NEON GRAND PRIX','SECTOR 01  •  START / FINISH',16,3,V(a.x,a.y+7.1,a.z),-a.angle);
- for(let i=-2;i<=2;i++)box(group,.42,.28,.22,a.x+a.nx*i*.58,a.y+5.8,a.z-.16,red,-a.angle);
+ for(let i=-2;i<=2;i++)box(group,.42,.28,.22,a.x+a.nx*i*.58,a.y+5.8,a.z-.16,red,-a.angle);group.userData.startSignal=red;
  box(group,11,4,82,-17,1.8,28,deck);box(group,12,.22,83,-17,3.95,28,teal);
  for(let z=-10;z<=70;z+=10){box(group,.15,2.4,7,-11.42,1.2,z,rail);box(group,.18,.12,7,-11.32,2.68,z,white);}
  for(let row=0;row<7;row++){box(group,2.2,.55,57,16+row*2.0,.35+row*.57,38,row%2?deck:rail);box(group,1.8,.12,57,16+row*2.0,.72+row*.57,38,row%2?teal:black);}
@@ -70,4 +70,5 @@ export function buildRaceWorld(group){
  for(const [cx,cz] of centers)for(let i=0;i<12;i++){const x=cx+(rnd()-.5)*75,z=cz+(rnd()-.5)*65,h=12+rnd()*58,w=5+rnd()*12,d=5+rnd()*11;buildings.push({x,y:h/2-.7,z,w,h,d});for(let y=5;y<h-2;y+=5){windows.push({x,y,z:z-d/2-.015,w:w*.75,h:.20,d:.06});windows.push({x:x+w/2+.015,y,z,w:.065,h:.20,d:d*.72});}}
  instances(group,surface(0x101926),buildings);instances(group,glow(0x5d93a8,.65),windows);
 }
+
 

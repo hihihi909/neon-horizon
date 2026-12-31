@@ -310,8 +310,9 @@ function raceFrame(dt,now){
  $('raceNotice').textContent=p.finish!==null?'FINISHED':display.stolen>0?'ENERGY STOLEN':display.boosting?'BOOST ACTIVE':display.drifting?'DRIFTING':display.impact>.25?'CONTACT':display.offRoad?'OFF TRACK':'';
  const targets=eligibleTargets(p,players);if(!targets.some(t=>t.player.id===selectedTarget))selectedTarget=targets[0]?.player.id||null;const selected=targets.find(t=>t.player.id===selectedTarget);
  $('targetLabel').textContent=p.ability==='contact'?'CONTACT DISCS · TOUCH TO STEAL':selected?'TARGET '+selected.player.name+' · '+Math.round(selected.distance)+' m':'NO TARGET AHEAD';
- $('targetBtn').hidden=p.ability==='contact';$('fireBtn').hidden=p.ability==='contact';$('fireBtn').disabled=!selected||phase!=='racing';
- $('boostBtn').disabled=(display.energy||0)<=0||phase!=='racing';
+ $('targetBtn').hidden=p.ability==='contact';$('fireBtn').hidden=p.ability==='contact';$('fireBtn').disabled=!selected||phase!=='racing'||p.finish!==null;
+ $('boostBtn').disabled=(display.energy||0)<=0||phase!=='racing'||p.finish!==null;
+ const signal=race.userData.startSignal;if(signal){const on=phase==='countdown'||time<1800;signal.emissive.set(phase==='countdown'?0xff4050:0x5bffba);signal.color.copy(signal.emissive);signal.emissiveIntensity=on?2.5:.04;}
  if(now-lastMap>100){drawMap(players,p);lastMap=now;const c=sampleTrack(p.distance+Math.max(12,p.speed*.45));$('cornerHint').textContent=Math.abs(c.curvature)<.004?'STRAIGHT':(c.curvature>0?'RIGHT':'LEFT')+(Math.abs(c.curvature)>.014?' · BRAKE':' · SWEEPER');}
  $('count').textContent=phase==='countdown'?(practice?Math.max(1,Math.ceil(localCountdown)):Math.max(1,Math.ceil((state.start-state.now)/1000))):'';$('objective').textContent=practice?'Neon Grand Prix':'Public race · '+state.name;
 }
@@ -353,12 +354,26 @@ function frame(now){requestAnimationFrame(frame);const realDt=Math.min((now-last
  if(mode==='coaster'){rideTime+=dt;const t=Math.min(rideTime/31,.99999),p=coaster.getPointAt(t),forward=coaster.getTangentAt(t);camera.position.copy(p).add(V(0,1.2,0));camera.lookAt(camera.position.clone().add(forward));$('objective').textContent='SKY PULSE · coaster experience';$('speed').textContent=Math.round(85+65*Math.sin(t*Math.PI))+' km/h';if(rideTime>=31){unlocked=true;localStorage.setItem('neonRide','yes');openGarage();toast('Coaster complete! Your garage is unlocked.');}}
  if(mode==='race'){dash.scale.set(phonePortrait?.72:1,phonePortrait?.66:1,1);dash.position.y=phonePortrait?-.18:0;hoodMaterial.color.set(carSpec.color);raceFrame(realDt,now);}renderer.render(scene,camera);}
 let loadedVersion=document.querySelector("meta[name=neon-build]")?.content||null,availableVersion=null,versionChecking=false;
-async function checkUpdate(){if(!hosted||versionChecking)return;versionChecking=true;try{const r=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const data=await r.json();if(!loadedVersion)loadedVersion=data.version;else if(data.version!==loadedVersion)availableVersion=data.version;if(availableVersion&&mode==='title'){toast('Updating Neon Horizon…');location.replace(location.pathname+'?v='+encodeURIComponent(availableVersion));}}catch{}finally{versionChecking=false;}}
+async function checkUpdate(){
+ if(!hosted||versionChecking)return;versionChecking=true;
+ try{
+  const r=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const data=await r.json();if(typeof data.version!=='string')return;
+  if(!loadedVersion)loadedVersion=data.version;
+  availableVersion=data.version===loadedVersion?null:data.version;
+  if(availableVersion&&mode==='title'){
+   let last=null;try{last=JSON.parse(sessionStorage.getItem('neonUpdateAttempt')||'null');}catch{}
+   if(last?.version===availableVersion&&Date.now()-last.at<20000)return;
+   sessionStorage.setItem('neonUpdateAttempt',JSON.stringify({version:availableVersion,at:Date.now()}));
+   toast('Updating Neon Horizon…');location.replace(location.pathname+'?v='+encodeURIComponent(availableVersion));
+  }
+ }catch{}finally{versionChecking=false;}
+}
 setInterval(checkUpdate,45000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 requestAnimationFrame(frame);
 window.addEventListener('resize',scheduleLayout);window.visualViewport?.addEventListener('resize',scheduleLayout);touchDevice.addEventListener?.('change',scheduleLayout);
 if('ResizeObserver' in window){const observer=new ResizeObserver(scheduleLayout);for(const element of [canvas,document.querySelector('header'),$('panel'),$('garage'),$('lobby'),$('room')])observer.observe(element);}
 setMode('title');updateLayout();
+
 
 
 
