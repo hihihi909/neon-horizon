@@ -174,7 +174,7 @@ const hosted=location.hostname.endsWith('.github.io');
 const builtGame=document.querySelector('meta[name="neon-build"]')?.content!=='dev';
 const raceService='https://neon-horizon-racing-kayden.smilingether32.chatgpt.site/race';
 let socket,cloudRoom=null,cloudBusy=false,cloudQueue=[],cloudInput={type:'input',throttle:0,steer:0},cloudTimer=null,failedSince=null,networkAvailable=false,onlineKnown=false;
-let offlineRegistration=null,cachedBuild=null,offlinePreparing=builtGame,offlineUnsupported=false,cloudRequest=null;
+let offlineRegistration=null,cachedBuild=null,offlinePreparing=builtGame,offlineUnsupported=false,cloudRequest=null,offlineInstallBusy=false;
 const cloudToken=crypto.randomUUID();
 let snapshotAt=0;
 function refreshOfflineBadge(){
@@ -277,9 +277,10 @@ function observeOfflineRegistration(registration){
  registration.addEventListener('updatefound',watch);watch();inspectOfflineWorker();
 }
 async function installOffline(){
- if(!builtGame)return;
+ if(!builtGame||offlineInstallBusy)return;
  refreshOfflineBadge();
  if(!('serviceWorker' in navigator)||!window.isSecureContext){offlineUnsupported=true;offlinePreparing=false;refreshOfflineBadge();return;}
+ offlineInstallBusy=true;
  navigator.serviceWorker.addEventListener('controllerchange',inspectOfflineWorker);
  try{
   const existing=await navigator.serviceWorker.getRegistration('./');if(existing)observeOfflineRegistration(existing);
@@ -287,6 +288,7 @@ async function installOffline(){
   navigator.serviceWorker.ready.then(reg=>{offlineRegistration=reg;inspectOfflineWorker();}).catch(()=>{});
   await inspectOfflineWorker();
  }catch{offlinePreparing=false;await inspectOfflineWorker();}
+ finally{offlineInstallBusy=false;}
 }
 window.addEventListener('offline',()=>{if(hosted||builtGame){cloudRequest?.abort();setNetwork(false);abandonOnline();}refreshOfflineBadge();});
 window.addEventListener('online',()=>{if(hosted){clearTimeout(cloudTimer);cloudPoll();}if(offlineRegistration){offlineRegistration.update().catch(()=>{});}else if(builtGame)installOffline();checkUpdate();});
@@ -460,6 +462,7 @@ requestAnimationFrame(frame);
 window.addEventListener('resize',scheduleLayout);window.visualViewport?.addEventListener('resize',scheduleLayout);touchDevice.addEventListener?.('change',scheduleLayout);
 if('ResizeObserver' in window){const observer=new ResizeObserver(scheduleLayout);for(const element of [canvas,document.querySelector('header'),$('panel'),$('garage'),$('lobby'),$('room')])observer.observe(element);}
 setMode('title');updateLayout();updateOnlineControls();refreshOfflineBadge();installOffline();
+
 
 
 
