@@ -1,19 +1,25 @@
-# Neon Horizon
+# Neon Horizon — Grand Prix
 
-A first-person 3D futuristic theme park and multiplayer arcade racing game.
+A first-person 3D futuristic racing game with a 50-design car creator and a 1.2 km circuit featuring multiple turns, elevation and a start/finish complex.
 
-## Run
+## Play
 
-Run npm install in this directory, then npm start. Open http://localhost:8080.
+https://hihihi909.github.io/neon-horizon/
 
-Players on the same reachable server share public lobbies through WebSockets. For Internet play, host the Node server with HTTPS and WebSocket support or use a temporary HTTPS tunnel. Lobbies and race state live in server memory. Saved car designs and dimensions are stored in the browser. The menu opens directly into the 50-design car creator or the saved-car race hub.
+Create and save a car, then choose a power-up and race online in public lobbies, enter the eight-round bot tournament, try a quick bot race, or practice alone.
 
-## Controls
+All cars share the same base top-speed limit. Saved dimensions determine estimated mass, drag, and downforce, which affect acceleration, braking and cornering. Earn virtual credits from completed races and use them in the Upgrades tab. Credits, upgrades, saved cars, settings and tournament progress are stored in the current browser.
 
-- Park: WASD, mouse look, E to interact with nearby attractions.
-- Coaster: ride the full Sky Pulse circuit to unlock the garage.
-- Garage: choose one of 50 designs, rotate the live preview, customize front and rear dimensions, paint, accent lights and wheels, then save.
-- Race: W/S or up/down to accelerate/brake, A/D or left/right to steer. Three-lap arcade races support up to eight online players or four computer-controlled opponents.
-- On iPhone and iPad, drag the car preview to rotate it. The compact creator uses Overall, Front, Rear and Finish tabs. Hold the on-screen pedals and steering controls together for racing. Safari's Add to Home Screen uses the included app icon and standalone layout.
+- Disc launcher: select a target ahead, then launch a straight projectile. A moving target can evade it.
+- Contact discs: physical contact transfers energy from other racers.
+- Boost: use stored energy to temporarily exceed base speed.
 
+Desktop: auto acceleration is enabled by default. A/D or left/right steer, S/down brakes, Shift boosts, T selects a target, Q or Space fires a disc. Settings includes auto acceleration and auto drift.
 
+iPhone/iPad: drag the joystick horizontally to steer and pull it down to brake. Use the on-screen boost and disc buttons. Safari's Add to Home Screen provides an app icon and standalone display.
+
+## Run locally
+
+Run npm install then npm start. Open http://localhost:8080. Local players on the same server can share WebSocket lobbies. GitHub Pages uses the hosted public race service for live multiplayer.
+
+The browser checks published build metadata and loads a newer version on the main menu without interrupting races or car creation.
