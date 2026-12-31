@@ -14,5 +14,6 @@ Players on the same reachable server share public lobbies through WebSockets. Fo
 - Coaster: ride the full Sky Pulse circuit to unlock the garage.
 - Garage: choose one of 50 designs, rotate the live preview, customize front and rear dimensions, paint, accent lights and wheels, then save.
 - Race: W/S or up/down to accelerate/brake, A/D or left/right to steer. Three-lap arcade races support up to eight online players or four computer-controlled opponents.
-- On touchscreens, drag the scene to look around and use the on-screen controls.
+- On iPhone and iPad, drag the car preview to rotate it. The compact creator uses Overall, Front, Rear and Finish tabs. Hold the on-screen pedals and steering controls together for racing. Safari's Add to Home Screen uses the included app icon and standalone layout.
+
 

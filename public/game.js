@@ -2,7 +2,7 @@ import * as T from './three.js';
 import {DESIGN_COUNT,DIMENSIONS,design,normalizeCar,applyDesign} from './car-designs.js?v=studio2';
 import {buildCar} from './car-model.js?v=studio2';
 const $=id=>document.getElementById(id), canvas=$('world');
-const renderer=new T.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=T.ACESFilmicToneMapping;
+const renderer=new T.WebGLRenderer({canvas,antialias:true});const touchDevice=matchMedia("(pointer: coarse)");renderer.setPixelRatio(Math.min(devicePixelRatio,touchDevice.matches?1.65:2));renderer.setSize(innerWidth,innerHeight,false);renderer.toneMapping=T.ACESFilmicToneMapping;
 const scene=new T.Scene();scene.background=new T.Color('#071327');scene.fog=new T.FogExp2('#09172d',.009);
 const camera=new T.PerspectiveCamera(74,innerWidth/innerHeight,.1,1400);scene.add(camera);
 const skyLight=new T.HemisphereLight(0x91d9ff,0x352256,2.6);scene.add(skyLight);const moon=new T.DirectionalLight(0xc8f9ff,2);moon.position.set(-30,80,50);scene.add(moon);
@@ -64,15 +64,62 @@ function rebuild(){if(preview){garage.remove(preview);const materials=new Set();
 rebuild();
 const keys=new Set();let mode='title',yaw=0,pitch=0,pos=V(0,1.7,19),rideTime=0,unlocked=localStorage.getItem('neonRide')==='yes',state=null,myId=null,practice=false,practiceP=null,botPlayers=[],botRaceTime=0,remote=new Map(),lastInput=0,roomList=[];
 function visible(id,v){$(id).classList.toggle('hidden',!v);}
-function setMode(m){mode=m;for(const id of ['panel','garage','lobby','room','raceHUD'])visible(id,id===m||(m==='title'&&id==='panel')||(m==='race'&&id==='raceHUD'));park.visible=['park','coaster'].includes(m);race.visible=m==='race';garage.visible=['title','garage','lobby','room'].includes(m);scene.background=garage.visible?studioBackground:parkBackground;scene.fog.color.copy(scene.background);scene.fog.density=garage.visible?.025:.009;skyLight.intensity=garage.visible?.18:2.6;moon.intensity=garage.visible?.12:2;camera.fov=garage.visible?58:74;camera.updateProjectionMatrix();visible('previewControls',m==='garage');document.body.classList.toggle('creator-mode',m==='garage');document.body.classList.toggle('menu-mode',m==='title');if(m==='title')refreshMenu();$('cross').style.display=m==='park'?'block':'none';$('hint').textContent='';if(m!=='park'&&document.pointerLockElement)document.exitPointerLock();}
+let screenWidth=innerWidth,screenHeight=innerHeight,phonePortrait=false,landscapeTouch=false,tabletPortrait=false,heroHeight=screenHeight,studioOffsetY=0,studioOffsetX=0,splitViewWidth=screenWidth,layoutQueued=false;
+const studioDirection=V(.60,.30,-.74).normalize();
+function updateLayout(){
+ layoutQueued=false;
+ const bounds=canvas.getBoundingClientRect(),w=Math.round(bounds.width),h=Math.round(bounds.height);
+ if(w<1||h<1)return;
+ if(screenWidth!==w||screenHeight!==h){screenWidth=w;screenHeight=h;camera.aspect=w/h;renderer.setSize(w,h,false);camera.updateProjectionMatrix();}
+ phonePortrait=window.matchMedia('(max-width:760px) and (orientation:portrait)').matches;
+ landscapeTouch=touchDevice.matches&&w>h&&h<=550;tabletPortrait=touchDevice.matches&&w>760&&h>w;
+ heroHeight=h;studioOffsetY=0;studioOffsetX=-w*.20;splitViewWidth=w;
+ if(phonePortrait&&['title','garage','lobby','room'].includes(mode)){
+  const panel=$(mode==='title'?'panel':mode),headerBottom=document.querySelector('header').getBoundingClientRect().bottom;
+  const sheetTop=Math.max(headerBottom+85,panel.getBoundingClientRect().top);
+  heroHeight=Math.max(110,sheetTop-headerBottom);
+  studioOffsetY=h/2-(headerBottom+sheetTop)/2;
+  document.body.style.setProperty('--preview-top',Math.round(headerBottom+1)+'px');
+  document.body.style.setProperty('--preview-bottom',Math.max(0,Math.round(h-sheetTop+6))+'px');
+ }else if((tabletPortrait||landscapeTouch)&&['title','garage','lobby','room'].includes(mode)){
+  const panel=$(mode==='title'?'panel':mode),left=Math.min(w-100,panel.getBoundingClientRect().right+12);
+  splitViewWidth=Math.max(100,w-left-12);
+  studioOffsetX=w/2-(left+splitViewWidth/2);
+ }
+}
+function scheduleLayout(){if(!layoutQueued){layoutQueued=true;requestAnimationFrame(updateLayout);}}
+function setMode(m){
+ mode=m;document.body.dataset.mode=m;keys.clear();if(m==='race')$('toast').textContent='';
+ for(const b of document.querySelectorAll('#touch button'))b.classList.remove('pressed');
+ for(const id of ['panel','garage','lobby','room','raceHUD'])visible(id,id===m||(m==='title'&&id==='panel')||(m==='race'&&id==='raceHUD'));
+ park.visible=['park','coaster'].includes(m);race.visible=m==='race';garage.visible=['title','garage','lobby','room'].includes(m);
+ scene.background=garage.visible?studioBackground:parkBackground;scene.fog.color.copy(scene.background);scene.fog.density=garage.visible?.025:.009;skyLight.intensity=garage.visible?.18:2.6;moon.intensity=garage.visible?.12:2;camera.fov=garage.visible?58:74;camera.updateProjectionMatrix();
+ visible('previewControls',m==='garage');visible('parkMenu',['park','coaster'].includes(m));
+ document.body.classList.toggle('creator-mode',m==='garage');document.body.classList.toggle('menu-mode',m==='title');
+ if(m==='title')refreshMenu();
+ $('cross').style.display=m==='park'?'block':'none';$('hint').textContent='';
+ const forward=document.querySelector('#touch [data-key="KeyW"]'),back=document.querySelector('#touch [data-key="KeyS"]');
+ forward.textContent=m==='park'?'FWD':'GO';back.textContent=m==='park'?'BACK':'BRAKE';forward.setAttribute('aria-label',m==='park'?'Walk forward':'Accelerate');back.setAttribute('aria-label',m==='park'?'Walk backward':'Brake');
+ if(m!=='park'&&document.pointerLockElement)document.exitPointerLock();
+ scheduleLayout();
+}
 function toast(msg){$('toast').textContent=msg;setTimeout(()=>{if($('toast').textContent===msg)$('toast').textContent='';},3500);}
-function enterPark(){setMode('park');pos.set(0,1.7,15);yaw=0;pitch=0;canvas.requestPointerLock?.();}
-$('enter').onclick=enterPark;canvas.onclick=()=>{if(mode==='park')canvas.requestPointerLock?.();};
+function lockMouse(){if(touchDevice.matches)return;try{const result=canvas.requestPointerLock?.();result?.catch?.(()=>{});}catch{}}
+function enterPark(){setMode('park');pos.set(0,1.7,15);yaw=0;pitch=0;lockMouse();}
+$('enter').onclick=enterPark;$('parkMenu').onclick=()=>setMode('title');canvas.onclick=()=>{if(mode==='park')lockMouse();};
 document.addEventListener('mousemove',e=>{if(mode==='park'&&document.pointerLockElement===canvas){yaw-=e.movementX*.0025;pitch=Math.max(-1.3,Math.min(1.3,pitch-e.movementY*.0025));}});
 document.addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(document.activeElement.tagName))return;keys.add(e.code);if(e.code==='KeyE'&&!e.repeat)interact();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();});
 document.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>keys.clear());
-for(const b of document.querySelectorAll('[data-key]')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key);};b.onpointerup=b.onpointercancel=()=>keys.delete(b.dataset.key);}
-let touchStart;canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')touchStart=[e.clientX,e.clientY];});canvas.addEventListener('pointermove',e=>{if(touchStart&&mode==='park'){yaw-=(e.clientX-touchStart[0])*.006;pitch=Math.max(-1.3,Math.min(1.3,pitch-(e.clientY-touchStart[1])*.006));touchStart=[e.clientX,e.clientY];}});canvas.addEventListener('pointerup',()=>touchStart=null);
+for(const b of document.querySelectorAll('[data-key]')){
+ const pressed=new Set();
+ b.onpointerdown=e=>{e.preventDefault();pressed.add(e.pointerId);b.setPointerCapture(e.pointerId);keys.add(b.dataset.key);b.classList.add('pressed');};
+ const release=e=>{pressed.delete(e.pointerId);if(!pressed.size){keys.delete(b.dataset.key);b.classList.remove('pressed');}};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=release;
+}
+let touchStart=null;
+canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&mode==='park'){touchStart={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);}});
+canvas.addEventListener('pointermove',e=>{if(touchStart?.id===e.pointerId&&mode==='park'){yaw-=(e.clientX-touchStart.x)*.006;pitch=Math.max(-1.3,Math.min(1.3,pitch-(e.clientY-touchStart.y)*.006));touchStart.x=e.clientX;touchStart.y=e.clientY;}});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{if(touchStart?.id===e.pointerId)touchStart=null;});
 const spots=[{x:0,z:-19,name:'Ride Sky Pulse',action:()=>{rideTime=0;setMode('coaster');}},{x:22,z:-9,name:'Enter garage',action:()=>unlocked?openGarage():toast('Ride the coaster to unlock your garage')},{x:-22,z:-9,name:'Enter race hub',action:()=>unlocked?setMode('lobby'):toast('Ride the coaster first')}];
 function nearest(){return spots.find(s=>Math.hypot(pos.x-s.x,pos.z-s.z)<8);}
 function interact(){if(mode==='park')nearest()?.action();}
@@ -90,11 +137,17 @@ function updatePreviewLabel(){
  for(let i=base;i<base+5;i++){const item=design(carouselOrder[i]),b=document.createElement('button');const n=document.createElement('span'),label=document.createElement('small');n.textContent=String(i+1).padStart(2,'0');label.textContent=item.name.split(' ')[0];b.append(n,label);b.classList.toggle('selected',i===position);b.setAttribute('aria-label','Select '+item.name);b.setAttribute('aria-pressed',String(i===position));b.onclick=()=>selectDesign(i);$('designList').append(b);}
 }
 function selectDesign(position){carSpec=applyDesign(carSpec,carouselOrder[(position+DESIGN_COUNT)%DESIGN_COUNT]);updatePreviewLabel();syncDimensions();rebuild();}
-function syncDimensions(){for(const {key} of DIMENSIONS){const el=$(key);if(el){el.value=carSpec[key];$(key+'Value').textContent=carSpec[key].toFixed(2)+' m';}}}
+function syncDimensions(){for(const {key,min,max} of DIMENSIONS){const el=$(key);if(el){el.value=carSpec[key];el.style.setProperty('--range-progress',((carSpec[key]-min)/(max-min)*100)+'%');$(key+'Value').textContent=carSpec[key].toFixed(2)+' m';}}}
+function selectDimensionTab(name){
+ for(const b of document.querySelectorAll('[data-dimension-tab]'))b.setAttribute('aria-pressed',String(b.dataset.dimensionTab===name));
+ for(const section of document.querySelectorAll('[data-dimension-section]'))section.classList.toggle('dimension-section-active',section.dataset.dimensionSection===name);
+ scheduleLayout();
+}
+for(const b of document.querySelectorAll('[data-dimension-tab]'))b.onclick=()=>selectDimensionTab(b.dataset.dimensionTab);
 function buildDimensions(){
  const container=$('dimensionControls');let group=null,groupName='';
  for(const {key,label,min,max,step,group:section} of DIMENSIONS){
-  if(section!==groupName){groupName=section;group=document.createElement('section');group.className='dimension-group';const heading=document.createElement('h3');heading.textContent=section;group.append(heading);container.append(group);}
+  if(section!==groupName){groupName=section;group=document.createElement('section');group.className='dimension-group';group.dataset.dimensionSection=section;const heading=document.createElement('h3');heading.textContent=section;group.append(heading);container.append(group);}
   const row=document.createElement('label');row.className='dimension-control';row.htmlFor=key;
   const name=document.createElement('span');name.textContent=label;
   const value=document.createElement('output');value.id=key+'Value';value.htmlFor=key;
@@ -103,17 +156,20 @@ function buildDimensions(){
   input.oninput=()=>{carSpec[key]=Number(input.value);if(key==='height'){carSpec.frontHeight=Math.min(carSpec.frontHeight,carSpec.height-.12);carSpec.rearHeight=Math.min(carSpec.rearHeight,carSpec.height-.12);}else if(['frontHeight','rearHeight'].includes(key))carSpec.height=Math.max(carSpec.height,carSpec[key]+.12);carSpec=normalizeCar(carSpec);syncDimensions();rebuild();};
  }
 }
-function showCreatorStep(step){creatorStep=step;visible('typeStep',step===1);visible('dimensionStep',step===2);$('stepCounter').textContent=step+' / 2';$('progressFill').style.width=step===1?'50%':'100%';$('garage').scrollTop=0;if(step===2)syncDimensions();}
+function showCreatorStep(step){creatorStep=step;visible('typeStep',step===1);visible('dimensionStep',step===2);$('garage').classList.toggle('dimension-mode',step===2);$('stepCounter').textContent=step+' / 2';$('progressFill').style.width=step===1?'50%':'100%';$('garage').scrollTop=0;if(step===2){syncDimensions();selectDimensionTab('Overall');}scheduleLayout();}
 function openGarage(fresh=false){carSpec=fresh?normalizeCar({}):normalizeCar(savedSpec||carSpec);previewAngle=.25;for(const k of ['color','accent','wheels'])$(k).value=carSpec[k];updatePreviewLabel();syncDimensions();rebuild();showCreatorStep(1);setMode('garage');updateViewAngle();}
 function updateViewAngle(){const angle=Math.abs(Math.atan2(Math.sin(previewAngle+.68),Math.cos(previewAngle+.68)));$('viewAngle').textContent=angle<.26?'FRONT':angle<1.12?'FRONT 3/4':angle<2.02?'SIDE':angle<2.88?'REAR 3/4':'REAR';}
 function rotatePreview(delta){previewAngle+=delta;updateViewAngle();}
-buildDimensions();
+buildDimensions();selectDimensionTab('Overall');
 $('createCar').onclick=()=>openGarage(true);
 $('savedCar').onclick=()=>{if(!savedSpec)return;carSpec=normalizeCar(savedSpec);rebuild();setMode('lobby');};
 $('previousDesign').onclick=()=>selectDesign(carouselPosition()-1);$('nextDesign').onclick=()=>selectDesign(carouselPosition()+1);
 $('nextStep').onclick=()=>showCreatorStep(2);$('prevStep').onclick=()=>showCreatorStep(1);
 $('rotateLeft').onclick=()=>rotatePreview(-Math.PI/4);$('rotateRight').onclick=()=>rotatePreview(Math.PI/4);
-let rotateDrag=null;canvas.addEventListener('pointerdown',e=>{if(mode==='garage'){rotateDrag=e.clientX;canvas.setPointerCapture(e.pointerId);}});canvas.addEventListener('pointermove',e=>{if(rotateDrag!==null&&mode==='garage'){rotatePreview((e.clientX-rotateDrag)*.012);rotateDrag=e.clientX;}});canvas.addEventListener('pointerup',()=>rotateDrag=null);canvas.addEventListener('pointercancel',()=>rotateDrag=null);
+let rotateDrag=null;
+canvas.addEventListener('pointerdown',e=>{if(mode==='garage'){rotateDrag={id:e.pointerId,x:e.clientX};canvas.setPointerCapture(e.pointerId);}});
+canvas.addEventListener('pointermove',e=>{if(rotateDrag?.id===e.pointerId&&mode==='garage'){rotatePreview((e.clientX-rotateDrag.x)*.012);rotateDrag.x=e.clientX;}});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{if(rotateDrag?.id===e.pointerId)rotateDrag=null;});
 document.addEventListener('keydown',e=>{if(mode==='garage'&&creatorStep===1&&!['INPUT','SELECT','BUTTON'].includes(document.activeElement.tagName)){if(e.code==='ArrowLeft')selectDesign(carouselPosition()-1);if(e.code==='ArrowRight')selectDesign(carouselPosition()+1);}});
 for(const k of ['color','accent','wheels'])$(k).oninput=()=>{carSpec[k]=$(k).value;rebuild();};
 $('save').onclick=()=>{savedSpec=normalizeCar(carSpec);localStorage.setItem('neonCar',JSON.stringify(savedSpec));carSpec=normalizeCar(savedSpec);toast('Car saved! Ready to race.');setMode('title');};
@@ -173,27 +229,34 @@ function raceFrame(dt,now){let p,players,phase;if(practice){p=practiceP;const i=
 function cockpit(){const g=new T.Group();box(g,1.7,.22,.45,0,-.49,-.87,dark);box(g,.6,.07,.25,0,-.36,-.91,cyan);const wheel=new T.Mesh(new T.TorusGeometry(.27,.045,8,32),dark);wheel.position.set(0,-.38,-.63);g.add(wheel);camera.add(g);return g;}const dash=cockpit();
 let last=performance.now();
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.06);last=now;dash.visible=mode==='race';$('count').textContent='';$('speed').textContent='';
- if(mode==='title'||mode==='garage'){
-  if(innerWidth<=760)camera.position.set(5.35,2.9,-6.7);else camera.position.set(4.4,2.42,-5.65);camera.lookAt(0,Math.max(.68,carSpec.height*.53),0);
-  if(innerWidth<=760)camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.23,innerWidth,innerHeight);else camera.setViewOffset(innerWidth,innerHeight,-innerWidth*.20,0,innerWidth,innerHeight);
-  if(mode==='title')previewAngle+=dt*.18;preview.rotation.y+=(previewAngle-preview.rotation.y)*Math.min(1,dt*12);preview.scale.setScalar(preview.scale.x+(1-preview.scale.x)*Math.min(1,dt*12));contact.rotation.z=-preview.rotation.y;
+ if(mode==='title'||mode==='garage'||((phonePortrait||landscapeTouch||tabletPortrait)&&['lobby','room'].includes(mode))){
+  const aim=V(0,Math.max(.68,carSpec.height*.53),phonePortrait?(carSpec.rearLength-carSpec.frontLength)/2:0);
+  if(phonePortrait){
+   const length=carSpec.frontLength+carSpec.rearLength+.96,tan=Math.tan(T.MathUtils.degToRad(camera.fov/2)),aspect=screenWidth/screenHeight;
+   const usableHeight=Math.max(95,heroHeight-(mode==='garage'?91:26));
+   const diameter=Math.hypot(length,carSpec.frontWidth*1.12);const distance=Math.max(7.8,diameter/(2*tan*aspect*.86),(carSpec.height+length*.30)/(2*tan*(usableHeight/screenHeight)*.93));
+   camera.position.copy(aim).addScaledVector(studioDirection,Math.min(20,distance));
+   camera.lookAt(aim);camera.setViewOffset(screenWidth,screenHeight,0,studioOffsetY,screenWidth,screenHeight);
+  }else{
+   if(tabletPortrait||landscapeTouch){
+    const length=carSpec.frontLength+carSpec.rearLength+.96,diameter=Math.hypot(length,carSpec.frontWidth*1.10),tan=Math.tan(T.MathUtils.degToRad(camera.fov/2));
+    const distance=Math.max(landscapeTouch?5.2:7.6,diameter/(2*tan*(splitViewWidth/screenHeight)*.90));
+    camera.position.copy(aim).addScaledVector(studioDirection,distance);
+   }else camera.position.set(4.4,2.42,-5.65);
+   camera.lookAt(aim);camera.setViewOffset(screenWidth,screenHeight,studioOffsetX,landscapeTouch?-screenHeight*.05:0,screenWidth,screenHeight);
+  }
+  if(mode==='title'||['lobby','room'].includes(mode))previewAngle+=dt*.18;
+  preview.rotation.y+=(previewAngle-preview.rotation.y)*Math.min(1,dt*12);preview.scale.setScalar(preview.scale.x+(1-preview.scale.x)*Math.min(1,dt*12));contact.rotation.z=-preview.rotation.y;
   $('objective').textContent='';
  }else camera.clearViewOffset();
  if(mode==='park'){const f=V(-Math.sin(yaw),0,-Math.cos(yaw)),r=V(Math.cos(yaw),0,-Math.sin(yaw));const i=input();pos.addScaledVector(f,i.throttle*dt*10).addScaledVector(r,i.steer*dt*10);pos.x=T.MathUtils.clamp(pos.x,-65,65);pos.z=T.MathUtils.clamp(pos.z,-65,65);camera.position.copy(pos);camera.rotation.set(pitch,yaw,0,'YXZ');const n=nearest();$('hint').textContent=n?'E · '+n.name:'';$('objective').textContent=unlocked?'Explore the park · Garage and race hub unlocked':'Walk toward SKY PULSE COASTER';}
  if(mode==='coaster'){rideTime+=dt;const t=Math.min(rideTime/31,.99999),p=coaster.getPointAt(t),forward=coaster.getTangentAt(t);camera.position.copy(p).add(V(0,1.2,0));camera.lookAt(camera.position.clone().add(forward));$('objective').textContent='SKY PULSE · coaster experience';$('speed').textContent=Math.round(85+65*Math.sin(t*Math.PI))+' km/h';if(rideTime>=31){unlocked=true;localStorage.setItem('neonRide','yes');openGarage();toast('Coaster complete! Your garage is unlocked.');}}
- if(['lobby','room'].includes(mode)){camera.position.set(5.8,3.4,7.4);camera.lookAt(0,.75,0);preview.rotation.y+=dt*.27;contact.rotation.z=-preview.rotation.y;preview.scale.setScalar(1);$('objective').textContent='Velocity garage';}
- if(mode==='race')raceFrame(dt,now);renderer.render(scene,camera);}
-requestAnimationFrame(frame);window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});setMode('title');
-
-
-
-
-
-
-
-
-
-
+ if(!phonePortrait&&!landscapeTouch&&!tabletPortrait&&['lobby','room'].includes(mode)){camera.position.set(5.8,3.4,7.4);camera.lookAt(0,.75,0);preview.rotation.y+=dt*.27;contact.rotation.z=-preview.rotation.y;preview.scale.setScalar(1);$('objective').textContent='Velocity garage';}
+ if(mode==='race'){dash.scale.set(phonePortrait?.72:1,phonePortrait?.66:1,1);dash.position.y=phonePortrait?-.18:0;raceFrame(dt,now);}renderer.render(scene,camera);}
+requestAnimationFrame(frame);
+window.addEventListener('resize',scheduleLayout);window.visualViewport?.addEventListener('resize',scheduleLayout);touchDevice.addEventListener?.('change',scheduleLayout);
+if('ResizeObserver' in window){const observer=new ResizeObserver(scheduleLayout);for(const element of [canvas,document.querySelector('header'),$('panel'),$('garage'),$('lobby'),$('room')])observer.observe(element);}
+setMode('title');updateLayout();
 
 
 
