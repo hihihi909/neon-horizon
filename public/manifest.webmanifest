@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Neon Horizon Grand Prix",
   "short_name": "Neon Horizon",
-  "description": "Create your car and race the Neon Grand Prix online or offline.",
+  "description": "Drive together in Night City, deliver cargo and race custom circuits online or offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

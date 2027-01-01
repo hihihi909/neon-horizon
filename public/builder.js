@@ -1,4 +1,5 @@
 import {SCENES,CIRCUIT_KEY,CIRCUIT_LIMITS,listTracks,planCircuit} from './tracks.js';
+import {circuitCode,snapshot} from './circuit-codes.js';
 
 export const PRESETS=[
   {name:'Vista Loop',nodes:[[84,367],[84,128],[180,57],[395,57],[523,141],[523,334],[408,419],[178,419]]},
@@ -44,11 +45,19 @@ export function removeCircuit(id){
   persist(saved().filter(t=>t.id!==id));
   try{globalThis.localStorage.removeItem('neonGhost2:'+id);}catch{}
 }
-function nextName(base){
-  const taken=saved().map(t=>t.name.toLowerCase());
+function nextName(base,reserved=''){
+  const taken=new Set([reserved.trim().toLowerCase(),...saved().map(t=>t.name.toLowerCase())]);
   let name=base,i=2;
-  while(taken.includes(name.toLowerCase()))name=base.slice(0,24)+' '+i++;
+  while(taken.has(name.toLowerCase())){
+    const suffix=' '+i++;
+    name=base.slice(0,28-suffix.length).replace(/[\uD800-\uDBFF]$/,'').trimEnd()+suffix;
+  }
   return name;
+}
+export function importCircuit(data,reserved){
+  const clean=snapshot(data);
+  if(!clean)throw new Error('This track is incompatible with this edition.');
+  return saveCircuit({...clean,name:nextName(clean.name,reserved)});
 }
 const icons={
   back:'M15 5l-7 7 7 7', undo:'M9 5L3 11l6 6M3 11h11a6 6 0 0 1 6 6v2',
@@ -57,7 +66,9 @@ const icons={
   play:'M7 4v16l13-8z',stop:'M5 5h14v14H5z',plus:'M5 12h14M12 5v14',
   tracks:'M3 5h18v14H3zM9 5v14M13 10h4M13 14h2',
   trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
-  copy:'M4 15H2V3h12v2M8 9h12v12H8z'
+  copy:'M4 15H2V3h12v2M8 9h12v12H8z',
+  share:'M8 11l8-5M8 13l8 5M2 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M16 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M16 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  code:'M10 3 6 21M18 3l-4 18M4 8h17M3 16h17'
 };
 const icon=key=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[key]+'"/></svg>';
 function routeIcon(nodes){
@@ -90,6 +101,10 @@ const editorMarkup=()=>`
         <label for="cbName">Circuit name</label>
         <div class="cb-name"><input type="text" aria-label="Circuit name" id="cbName" maxlength="28" autocomplete="off" spellcheck="false" placeholder="My circuit">
           <button data-action="save">Save</button>
+        </div>
+        <div class="cb-codes">
+          <button data-action="share">${icon('share')} Share code</button>
+          <button data-action="enter">${icon('code')} Enter code</button>
         </div>
         <div class="cb-label">Layout</div>
         <div class="cb-presets">
@@ -129,7 +144,7 @@ function nearestEdge(nodes,[x,y]){
   return edge;
 }
 
-export function installBuilder({onRace,onClose}){
+export function installBuilder({onRace,onClose,send,connected}){
   const dialog=document.createElement('dialog');
   dialog.id='circuitBuilder';dialog.setAttribute('aria-labelledby','cbTitle');
   dialog.innerHTML=editorMarkup();document.body.append(dialog);
@@ -138,6 +153,7 @@ export function installBuilder({onRace,onClose}){
   const pane=$('.cb-window'),mask=$('.cb-mask'),contents=$('.cb-contents');
   let draft,startHash,plan,selected=-1,undo=[],redo=[],drag=null,preview=false,offset=0;
   let frame=0,board,notice='',cancelSheet,saveError=false;
+  let serial=0,pending=null;
   const changed=()=>fingerprint(draft)!==startHash;
   const color=()=>SCENES.find(s=>s.id===draft.scene).accent;
   const xy=([x,y])=>[board.left+x*board.scale,board.top+y*board.scale];
@@ -240,7 +256,7 @@ export function installBuilder({onRace,onClose}){
       $('#cbHillLine').removeAttribute('d');
     }
     button('save').textContent=draft.id&&!changed()?'Saved':'Save';
-    for(const key of ['save','practice','bots','preview'])button(key).disabled=!!plan.error;
+    for(const key of ['save','practice','bots','preview','share'])button(key).disabled=!!plan.error;
     button('cut').disabled=selected<0||preview;
     button('undo').disabled=!undo.length;
     button('redo').disabled=!redo.length;
@@ -278,11 +294,14 @@ export function installBuilder({onRace,onClose}){
     }
   }
   function closeSheet(){
+    clearRequest();
     mask.hidden=true;pane.inert=false;cancelSheet=null;button('library').focus({preventScroll:true});
   }
   function sheet(title,cancel=closeSheet){
+    clearRequest();
     preview=false;cancelAnimationFrame(frame);refresh();
     pane.inert=true;mask.hidden=false;contents.replaceChildren();$('#cbSheetTitle').textContent=title;
+    contents.scrollTop=0;
     cancelSheet=cancel;button('cancel').focus({preventScroll:true});
   }
   function actionButton(text,run,kind=''){
@@ -295,6 +314,118 @@ export function installBuilder({onRace,onClose}){
     const keep=actionButton('Save and continue',()=>{closeSheet();if(save())next();},'cb-primary');
     keep.disabled=!!plan.error;
     contents.append(line,keep,actionButton('Discard edits',()=>{closeSheet();next();},'cb-danger'));
+  }
+  // Closing the sheet or changing requests discards any later network reply.
+  function clearRequest(){
+    if(pending)clearTimeout(pending.timer);
+    pending=null;
+  }
+  function receive(m){
+    if(!pending||m.request!==pending.request)return;
+    const {action,trigger,line,field,finish}=pending;
+    clearRequest();
+    trigger.disabled=false;
+    if(field)field.readOnly=false;
+    if(m.problem){line.textContent=m.problem;return;}
+    const code=circuitCode(m.code),custom=snapshot(m.custom);
+    if(m.action!==action||!code||!custom){
+      line.textContent='Could not read this track. Please try again.';return;
+    }
+    finish(custom,code.slice(0,5)+'-'+code.slice(5));
+  }
+  const offlineNote='Connect to share or import a track. Your saved circuits work offline.';
+  function requestCode(action,data,trigger,line,finish,field){
+    if(pending)return;
+    if(!connected()){line.textContent=offlineNote;return;}
+    const request=++serial;
+    line.textContent=action==='share'?'Creating code…':'Finding circuit…';
+    trigger.disabled=true;
+    if(field)field.readOnly=true;
+    const timer=setTimeout(()=>receive({request,problem:'No reply yet. Please try again.'}),12000);
+    pending={request,action,trigger,line,field,finish,timer};
+    send({type:'circuit',request,action,...data});
+  }
+  function codeStatus(text){
+    const line=document.createElement('p');
+    line.setAttribute('role','status');line.textContent=text;return line;
+  }
+  function codeField(){
+    const field=document.createElement('input');
+    field.type='text';field.className='cb-code';field.autocomplete='off';field.spellcheck=false;
+    field.setAttribute('aria-label','Track code');field.setAttribute('autocapitalize','characters');
+    return field;
+  }
+  function trackSummary(t){
+    const scene=SCENES.find(s=>s.id===t.scene);
+    const card=document.createElement('div');card.className='cb-summary';
+    card.style.setProperty('--tile',scene.accent);
+    card.innerHTML=routeIcon(t.nodes)+'<div><b></b><small></small></div>';
+    card.querySelector('b').textContent=t.name;
+    card.querySelector('small').textContent=pretty(planCircuit(t.nodes,t.hills).length)+' · '+scene.name+' · '+(t.hills?'Hills':'Flat');
+    return card;
+  }
+  function showCode(t,code){
+    sheet('Track code');
+    const field=codeField();field.id='cbShareCode';field.readOnly=true;field.value=code;
+    field.onclick=()=>field.select();
+    const line=codeStatus('Your friend can use Enter code in Track builder. This code keeps working after edits.');
+    const copyCode=actionButton('Copy code',async()=>{
+      try{
+        await navigator.clipboard.writeText(code);
+        line.textContent='Code copied. Send it to a friend to race your circuit.';
+      }catch{
+        field.focus();field.select();field.setSelectionRange(0,code.length);
+        line.textContent='Select and copy the code above.';
+      }
+    },'cb-primary');
+    copyCode.id='cbCopyCode';
+    contents.append(trackSummary(t),field,copyCode,line);
+  }
+  function share(){
+    sheet('Share track');
+    const custom=snapshot(draft);
+    if(!custom){
+      contents.append(codeStatus('Give your circuit a name of up to 28 characters before sharing.'));
+      return;
+    }
+    const line=codeStatus(connected()?'Anyone with the code can save this version, including its name. Future edits get a new code.':offlineNote);
+    const create=actionButton('Create code',()=>requestCode('share',{custom},create,line,showCode),'cb-primary');
+    create.id='cbCreateCode';
+    contents.append(trackSummary(custom),line,create);
+  }
+  function showImport(t,code){
+    sheet('Track preview');
+    const reserved=changed()?draft.name:'',title=nextName(t.name,reserved);
+    const line=codeStatus(code+' · Save “'+title+'” to My tracks for offline play.');
+    const keep=actionButton('Save copy',()=>{
+      let saved;
+      try{saved=importCircuit(t,reserved);}
+      catch(error){line.textContent=error.message;return;}
+      const open=()=>{
+        closeSheet();load(saved);notice='Copy saved to My tracks.';refresh();
+        $('.cb-side').scrollTop=0;dialog.scrollTop=0;
+      };
+      if(!changed()){open();return;}
+      sheet('Saved to My tracks');
+      contents.append(trackSummary(saved),codeStatus('Your draft still has unsaved edits.'),
+        actionButton('Keep editing draft',closeSheet,'cb-primary'),actionButton('Open saved copy',()=>leaveDraft(open)));
+    },'cb-primary');
+    keep.id='cbSaveCopy';
+    contents.append(trackSummary(t),line,keep,actionButton('Enter another code',enter));
+  }
+  function enter(){
+    sheet('Enter track code');
+    const field=codeField();field.id='cbTrackCode';field.placeholder='ABCDE-23456';field.maxLength=16;
+    field.enterKeyHint='go';
+    const line=codeStatus(connected()?'Use the 10-character code from a friend. You can preview the track before saving.':offlineNote);
+    const lookup=actionButton('Preview track',()=>{
+      const code=circuitCode(field.value);
+      if(!code){line.textContent='Check the code. It should look like ABCDE-23456.';field.focus();return;}
+      requestCode('load',{code},lookup,line,showImport,field);
+    },'cb-primary');
+    field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();lookup.click();}};
+    lookup.id='cbPreviewCode';
+    contents.append(field,line,lookup);field.focus();
   }
   function library(){
     sheet('My tracks');
@@ -334,7 +465,7 @@ export function installBuilder({onRace,onClose}){
   const exit=()=>leaveDraft(()=>{dialog.close();onClose(draft.id);});
   const launch=mode=>{if(save()){dialog.close();onRace(draft.id,mode);}};
   const commands={
-    back:exit,library,cancel:()=>cancelSheet?.(),save,
+    back:exit,library,cancel:()=>cancelSheet?.(),save,share,enter,
     undo:()=>restore(undo,redo),redo:()=>restore(redo,undo),
     cut:()=>{if(selected>=0)change(()=>{draft.nodes.splice(selected,1);selected=-1;});},
     clear:()=>change(()=>{draft.nodes=[];selected=-1;}),
@@ -402,10 +533,12 @@ export function installBuilder({onRace,onClose}){
     if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();commands.cut();}
   };
   dialog.oncancel=e=>{e.preventDefault();if(!mask.hidden)cancelSheet?.();else exit();};
-  dialog.onclose=()=>{preview=false;cancelAnimationFrame(frame);};
+  dialog.onclose=()=>{clearRequest();preview=false;cancelAnimationFrame(frame);};
   new ResizeObserver(()=>{if(dialog.open)measure();}).observe(canvas);
   return {
     get active(){return dialog.open;},
+    receive,
+    offline(){if(pending)receive({request:pending.request,problem:offlineNote});},
     open(id){
       load(saved().find(t=>t.id===id));dialog.showModal();measure();
       $('.cb-side').scrollTop=0;

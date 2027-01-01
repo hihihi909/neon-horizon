@@ -5,6 +5,7 @@ import {buildCar,animateCar} from './car-model.js';
 import {installGarage,syncLegend} from './garage.js';
 import {installHub,powerNames,trackName} from './hub.js';
 import {installTeams} from './team-garage.js';
+import {installConvoy} from './convoy.js';
 import {installCity} from './city.js';
 import {installBuilder} from './builder.js';
 import {TRACK,setTrack,listTracks} from './tracks.js';
@@ -263,7 +264,7 @@ function setNetwork(available){
  const changed=networkAvailable!==available||!onlineKnown;networkAvailable=available;onlineKnown=true;
  $('net').textContent=available?'● ONLINE':'● OFFLINE';$('net').classList.toggle('offline',!available);
  if(!available)roomList=[];
- updateOnlineControls();refreshOfflineBadge();if(changed){drawRooms();if(mode==='lobby'){hub.online();teams.online();}}
+ updateOnlineControls();refreshOfflineBadge();if(changed){convoy.networkChanged(available);if(!available)builder.offline();drawRooms();if(mode==='lobby'){hub.online();teams.online();}}
 }
 function abandonOnline(){
  cloudRoom=null;cloudQueue=[];state=null;failedSince=null;predicted=null;
@@ -271,6 +272,8 @@ function abandonOnline(){
 }
 function scheduleCloud(delay){clearTimeout(cloudTimer);cloudTimer=setTimeout(cloudPoll,delay);}
 function message(m){
+ if(m.type==='circuit')builder.receive(m);
+ if(m.type==='convoy')convoy.receive(m);
  if(m.type==='team')teams.receive(m);
  if(m.type==='board')hub.renderBoard(m);
  if(m.type==='lobbies'){roomList=m.rooms;drawRooms();}
@@ -307,9 +310,9 @@ async function cloudPoll(){
  }catch{
   setNetwork(false);failedSince??=Date.now();
   if(navigator.onLine===false||(cloudRoom&&Date.now()-failedSince>4000))abandonOnline();
-  else if(!['input','poll','list'].includes(action.type)&&mode!=='race')toast('Race service unavailable. You can race bots offline.');
+  else if(!['input','poll','list','convoy','circuit'].includes(action.type)&&mode!=='race')toast('Race service unavailable. You can race bots offline.');
  }finally{
-  clearTimeout(timeout);cloudRequest=null;cloudBusy=false;scheduleCloud(navigator.onLine===false?3000:cloudRoom?(networkAvailable?(mode==='race'?60:280):700):networkAvailable?1300:3500);
+  clearTimeout(timeout);cloudRequest=null;cloudBusy=false;scheduleCloud(navigator.onLine===false?3000:cloudQueue.length?0:cloudRoom?(networkAvailable?(mode==='race'?60:280):700):networkAvailable?1300:3500);
  }
 }
 function connect(){
@@ -382,7 +385,7 @@ const profile=readProfile();
 let extras={};
 try{extras=JSON.parse(localStorage.getItem('neonProgress'))||{};}catch{}
 const motionOK=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-Object.assign(profile,{lessons:Array.isArray(extras.lessons)?extras.lessons.filter(i=>Number.isInteger(i)&&i>=0&&i<4):[],
+Object.assign(profile,{deliveryBests:extras.deliveryBests,lessons:Array.isArray(extras.lessons)?extras.lessons.filter(i=>Number.isInteger(i)&&i>=0&&i<4):[],
  visited:Array.isArray(extras.visited)?extras.visited.filter(i=>Number.isInteger(i)&&i>=0&&i<5):[],track:extras.track||'grand-prix',ghost:extras.ghost!==false,power:normalizePower(extras.power),
  sensitivity:Math.min(100,Math.max(40,Number(extras.sensitivity)||65)),shake:extras.shake??motionOK,blur:extras.blur??motionOK,vibrate:extras.vibrate!==false});
 const view=createView(renderer,scene,camera,profile);
@@ -394,7 +397,7 @@ function equip(car,from=''){
 }
 const teams=installTeams({driver,send,network:()=>networkAvailable,toast,borrow:equip,ownCar:()=>savedSpec,
  returnCar:()=>equip(savedSpec||{}),scheduleLayout});
-const builder=installBuilder({
+const builder=installBuilder({send,connected:()=>networkAvailable,
  onRace(trackId,type){profile.track=trackId;saveProfile();hub.refresh();startLocalRace(type==='practice'?'practice':'quick');},
  onClose(trackId){
   const id=trackId||profile.track;
@@ -508,7 +511,6 @@ function finishLocal(){
  sorted.forEach((p,i)=>{const row=document.createElement('div');row.className='row';const name=document.createElement('span'),time=document.createElement('span');name.textContent=(i+1)+'. '+p.name+(p.team?' · '+p.team:'');time.textContent=p.finish===null?'On track':formatTime(p.finish);row.append(name,time);$('resultRows').append(row);});
  $('raceAgain').textContent=localType==='tournament'&&place===1&&round<8?'Next round':'Race again';setMode('results');practice=false;
 }
-connect();
 $('exitRace').onclick=()=>{if(!practice)send({type:'leave'});practice=false;state=null;setMode('lobby');};
 function input(){
  const keyboardSteer=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
@@ -526,7 +528,8 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])boostButto
 function clearDriveInput(){
  keys.clear();joystickPointer=null;knob.style.transform='';joystickInput={x:0,y:0};boostButton.classList.remove('pressed');
 }
-const city=installCity({scene,camera,view,raceAudio,moon,skyLight,profile,driver,saveProfile,setMode,clearInput:clearDriveInput,toast,exit:()=>setMode('lobby')});
+const convoy=installConvoy({send,driver,toast,connected:()=>networkAvailable,enter:()=>city.start('roam')});
+const city=installCity({convoy,scene,camera,view,raceAudio,moon,skyLight,profile,driver,saveProfile,setMode,clearInput:clearDriveInput,toast,exit:()=>setMode('lobby')});
 window.addEventListener('blur',clearDriveInput);
 function currentPlayer(){return practice?practiceP:state?.players.find(p=>p.id===myId);}
 function currentPlayers(){return practice?localWorld?.players||[]:state?.players||[];}
@@ -773,4 +776,4 @@ window.addEventListener('resize',scheduleLayout);window.visualViewport?.addEvent
 if('ResizeObserver' in window){const observer=new ResizeObserver(scheduleLayout);for(const element of [canvas,document.querySelector('header'),$('panel'),$('garage'),$('lobby'),$('room')])observer.observe(element);}
 installGarage({getCar:()=>carSpec,getSaved:()=>savedSpec,getPreview:()=>preview,profile,toast,openGarage,setMode,scheduleLayout,selectDimensionTab,selectDesign,rebuild,
  setView:angle=>{previewAngle=angle;updateViewAngle();},activate:spec=>{savedSpec=spec;carSpec=normalizeCar(spec);rebuild();}});
-setMode('title');updateLayout();updateOnlineControls();refreshOfflineBadge();installOffline();
+setMode('title');updateLayout();updateOnlineControls();refreshOfflineBadge();installOffline();connect();

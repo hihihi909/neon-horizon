@@ -1,0 +1,19 @@
+CREATE TABLE IF NOT EXISTS city_rooms (
+ id TEXT PRIMARY KEY,
+ name TEXT NOT NULL,
+ private INTEGER NOT NULL,
+ invite TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS city_drivers (
+ token TEXT PRIMARY KEY,
+ room TEXT NOT NULL REFERENCES city_rooms(id) ON DELETE CASCADE,
+ slot INTEGER NOT NULL CHECK (slot BETWEEN 0 AND 7),
+ id TEXT NOT NULL,
+ name TEXT NOT NULL,
+ car TEXT NOT NULL,
+ pose TEXT,
+ updated INTEGER NOT NULL,
+ UNIQUE(room,slot)
+);
+CREATE INDEX IF NOT EXISTS city_driver_activity ON city_drivers(updated);

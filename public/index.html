@@ -1,10 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="neon-build" content="dev"><meta name="theme-color" content="#030305"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Neon Horizon"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png"><link rel="icon" href="./icon-192.png"><title>Neon Horizon</title><link rel="stylesheet" href="./style.css?v=grandprix1"><link rel="stylesheet" href="./garage.css"><link rel="stylesheet" href="./edition.css"><link rel="stylesheet" href="./builder.css"><link rel="stylesheet" href="./night.css"></head><body>
 <canvas id="world"></canvas><header><div class="brand"><span class="logo">◈</span> NEON<span>HORIZON</span><small>THE AFTERDARK PARK</small></div><div id="net">Connecting</div></header>
 <div id="hud"><span id="objective"></span><div id="speed"></div><button id="parkMenu" class="hidden secondary" aria-label="Return to menu">Menu</button></div><div id="cross">+</div><div id="hint"></div>
-<main id="panel" class="menu-panel"><div class="eyebrow">NIGHT CITY · EDITION 3.0</div><h1 id="title">Build.<br> Drive.</h1><p id="description">Build your car, race a circuit or explore the city.</p><div id="actions">
+<main id="panel" class="menu-panel"><div class="eyebrow">NIGHT CITY · EDITION 3.1</div><h1 id="title">Build.<br> Drive.</h1><p id="description">Build your car, race a circuit or explore the city.</p><div id="actions">
 <button id="createCar" class="menu-action"><span class="action-icon">＋</span><span><strong>Create Car</strong><small>50 designs · 5 legends to unlock</small></span><span class="action-chevron">›</span></button>
 <button id="savedCar" class="menu-action secondary"><span class="action-icon">◈</span><span><strong>Play as Saved Car</strong><small id="savedInfo">Save a car to unlock this option</small></span><span class="action-chevron">›</span></button>
-<button id="cityShortcut" class="menu-action secondary city-feature"><canvas class="skyline" width="880" height="178" aria-hidden="true"></canvas><span><strong>Night City</strong><small>Free drive · Pursuit · Lessons</small></span></button>
+<button id="cityShortcut" class="menu-action secondary city-feature"><canvas class="skyline" width="880" height="178" aria-hidden="true"></canvas><span><strong>Night City</strong><small>Drive together · Timed deliveries</small></span></button>
 </div><button id="enter" class="menu-park">Explore the theme park</button><div id="offlineBadge" class="offline-badge" role="status" hidden></div></main>
 <div id="garage" class="overlay creator hidden"><div class="creator-top"><button id="backPark" class="text-button" aria-label="Back to menu">‹ MENU</button><span id="stepCounter">1 / 2</span></div><div class="progress-track"><div id="progressFill"></div></div>
 <div id="typeStep"><div class="eyebrow">CAR CREATOR</div><h2>Choose a design</h2><p class="creator-copy">Select your preferred body shape.</p><div class="design-select"><button id="previousDesign" class="arrow-button" aria-label="Previous car">‹</button><div><div id="designNumber">01 / 50</div><strong id="designName">Pulse</strong><small id="designCategory"></small></div><button id="nextDesign" class="arrow-button" aria-label="Next car">›</button></div><div id="designList" class="design-grid" aria-label="Car design variants"></div><button id="nextStep">Next · Dimensions <span>›</span></button></div>
@@ -30,6 +30,9 @@
 <div class="fine" id="ghostTime"></div></section>
 <section class="hub-section hidden" data-hub-section="city">
 <button class="city-feature" id="freeRoam"><canvas class="skyline" width="880" height="178" aria-hidden="true"></canvas><span><b>Free drive</b><small id="landmarkProgress">Discover the city</small></span></button>
+<button id="openConvoy" class="city-card" aria-haspopup="dialog"><span class="convoy-art" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M13 27H4v-4a6 6 0 0 1 6-6h3m13-2c2 1 3 3 3 5v2h-3M17 12a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm-8 1a4 4 0 1 1 0-8M17 27h9v-4a6 6 0 0 0-6-6h-3m-3 10v-4a6 6 0 0 1 6-6"/></svg></span><span><b>Drive together</b><small>Public or private city · Up to 8 drivers</small></span></button>
+<button id="deliveries" class="city-card" aria-expanded="false" aria-controls="chooseDelivery"><span class="delivery-art" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 9 16 3l12 6v14L16 29 4 23ZM4 9l12 6 12-6M16 15v14M10 6l12 6v6"/></svg></span><span><b>Timed deliveries</b><small id="deliveryProgress"></small></span></button>
+<div id="chooseDelivery" hidden></div>
 <button id="pursuit" class="city-card"><span class="siren-art" aria-hidden="true"></span><span><b>Police pursuit</b><small>Lose three patrol cars to escape</small></span></button>
 <button id="lessons" class="city-card"><span class="lesson-art" aria-hidden="true"></span><span><b>Driving school</b><small id="lessonProgress">Practice steering, braking and cornering</small></span></button>
 <div id="chooseLesson" hidden></div>
@@ -84,6 +87,16 @@
 <div id="room" class="overlay hidden"><div class="eyebrow">RACE CONTROL</div><h2 id="roomTitle"></h2><p id="roomStatus"></p><button class="secondary" hidden id="copyInvite"></button><div id="players"></div><div class="fine" id="onlinePrize"></div><button hidden class="secondary" id="onlineReplay">Finish replay</button><button id="start">Start race</button><button class="secondary" id="leave">Leave lobby</button></div>
 <canvas id="spray"></canvas><div id="mirror"></div>
 <div id="cinema"><div id="shotTitle"></div><button id="skipShot">Skip</button></div>
+<dialog id="convoySheet" aria-labelledby="convoyHeading">
+ <div class="convoy-heading"><div><div class="eyebrow">NIGHT CITY · ONLINE</div><h2 id="convoyHeading">Drive together</h2></div><button id="convoyBack" class="secondary" aria-label="Close" autofocus>×</button></div>
+ <p>Explore with up to eight drivers. Open the map to find friends and copy your invite.</p>
+ <label for="convoyName">Driver name</label><input id="convoyName" maxlength="20" placeholder="Racer" autocomplete="off">
+ <div class="convoy-grid"><button id="convoyPublic">Start public</button><button id="convoyPrivate" class="secondary">Start private</button></div>
+ <div class="convoy-code"><input id="convoyCode" aria-label="City invite code" placeholder="City invite code" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8"><button id="convoyJoin" class="secondary">Join by code</button></div>
+ <div id="convoyStatus" role="status"></div>
+ <div class="convoy-heading"><h3>Public drives</h3><button class="secondary" id="convoyRefresh">Refresh</button></div>
+ <div id="convoyRooms"></div>
+</dialog>
 <div id="cityHud" class="hidden">
  <div class="city-speed"><div id="cityMode"></div><strong id="cityVelocity">0 km/h</strong><div id="cityBattery"><i></i></div><small id="cityEnergy"></small></div>
  <button id="openCityMap" aria-label="Open city map"><canvas width="310" height="310" id="cityRadar"></canvas></button>
@@ -97,6 +110,7 @@
  <div id="cityOverlay" hidden>
   <section class="city-sheet">
    <div class="eyebrow" id="activityType"></div><h2 id="activityTitle"></h2><p id="activityInfo"></p>
+   <div id="convoyDetails" hidden><button id="cityInvite" class="secondary"></button><div id="convoyRoster"></div></div>
    <canvas width="620" height="620" id="fullMap" hidden></canvas>
    <div id="mapList"></div>
    <button id="cityPrimary"></button><button id="cityRestart" class="secondary">Retry</button><button id="cityBack" class="secondary">Race centre</button>
@@ -108,4 +122,4 @@
 <div class="race-action-row"><button id="pitBtn">PIT</button><button id="powerBtn">SHIELD</button></div><div class="race-action-row"><button id="targetBtn" aria-label="Select target">TARGET</button><button id="fireBtn" aria-label="Fire disc">◉ DISC</button><button id="boostBtn" aria-label="Hold to boost">⚡ BOOST</button></div></div>
 <div id="count"></div><div id="touch" aria-label="Touch driving controls"><div class="touch-steer"><button data-key="KeyA" aria-label="Steer left">‹</button><button data-key="KeyD" aria-label="Steer right">›</button></div><button id="interact" aria-label="Interact">E</button><div class="touch-drive"><button data-key="KeyS" aria-label="Brake">BRAKE</button><button data-key="KeyW" aria-label="Accelerate">GO</button></div></div>
 <div id="joystick" class="hidden" aria-label="Steering joystick, pull down to brake"><div id="joystickRing"><div id="joystickKnob"></div></div><span>STEER · PULL DOWN TO BRAKE</span></div><div id="toast"></div>
-<script type="module" src="./game.js?v=nightcity3"></script></body></html>
+<script type="module" src="./game.js?v=nightcity31"></script></body></html>

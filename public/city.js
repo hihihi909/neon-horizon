@@ -6,6 +6,7 @@ import {createCity,cityPose,stepCity,ESCAPE_DISTANCE,ESCAPE_TIME,CAPTURE_TIME} f
 import {buildCityWorld,updateCityWorld} from './city-world.js';
 import {lessons,lessonStep} from './lessons.js';
 import {destination,routeTo,drawCityMap} from './city-navigation.js';
+import {deliveries,readBests,startDelivery,deliveryZone,deliveryGuide,deliveryStep} from './deliveries.js';
 
 const $=id=>document.getElementById(id);
 function skyline(canvas){
@@ -73,7 +74,7 @@ function vehicle(v){
  return model;
 }
 
-export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,driver,saveProfile,setMode,exit,toast,clearInput}){
+export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,driver,saveProfile,setMode,exit,toast,clearInput,convoy}){
  const group=new T.Group(),actors=new T.Group(),models=new Map();
  const pointerShape=new T.Shape();
  pointerShape.moveTo(-2,-.33);
@@ -81,11 +82,24 @@ export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,d
  const pointer=new T.Mesh(new T.ShapeGeometry(pointerShape),new T.MeshBasicMaterial({color:0x7dffce,side:T.DoubleSide,toneMapped:false}));
  pointer.visible=false;group.add(pointer);
  scene.add(group);group.visible=false;
- let built=false,world=null,paused=false,lesson=0,progress={},auto=true,goal=2,gate=null,route=[],lastMap=-9999;
- let pauseKind=null;
+ let built=false,world=null,paused=false,activityIndex=0,progress={},auto=true,goal=2,gate=null,route=[],lastMap=-9999;
+ let pauseKind=null,delivery=null;
+ profile.deliveryBests=readBests(profile.deliveryBests);
  for(const canvas of document.querySelectorAll('.skyline'))skyline(canvas);
  function updateProgress(){
   $('landmarkProgress').textContent='Open world · '+profile.visited.length+' / '+LANDMARKS.length+' landmarks';
+  const maximum=Math.max(...deliveries.map(d=>d.prize));
+  $('deliveryProgress').textContent=Object.keys(profile.deliveryBests).length+' / '+deliveries.length+' routes · Earn up to '+maximum+' CR';
+  $('chooseDelivery').replaceChildren();
+  for(const [i,job] of deliveries.entries()){
+   const b=document.createElement('button'),name=document.createElement('span'),detail=document.createElement('small'),prize=document.createElement('b');
+   const best=profile.deliveryBests[job.id];
+   b.className='secondary';name.textContent=job.title;
+   const stops=job.stops.length>1?' · '+job.stops.length+' stops':'';
+   detail.textContent=LANDMARKS[job.from].name+' to '+LANDMARKS[job.stops.at(-1)].name+stops+' · '+job.limit+'\u00a0s'+(best?' · Best '+best.toFixed(2)+' s':'');
+   prize.textContent=job.prize+' CR';name.append(detail);b.append(name,prize);
+   b.onclick=()=>start('delivery',i);$('chooseDelivery').append(b);
+  }
   $('lessonProgress').textContent=profile.lessons.length+' / '+lessons.length+' lessons complete';
   $('chooseLesson').replaceChildren();
   for(const [i,l] of lessons.entries()){
@@ -103,8 +117,9 @@ export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,d
   if(gate)releaseModel(gate);gate=null;
  }
  function stop(){
+  convoy.leave();
   raceAudio.silence();
-  dropActors();world=null;group.visible=false;view.reset();clearInput();
+  dropActors();world=null;delivery=null;group.visible=false;view.reset();clearInput();
   document.body.classList.remove('city-paused','racing');
   $('cityOverlay').hidden=true;$('boostBtn').disabled=false;
   $('cityHud').classList.add('hidden');
@@ -114,7 +129,7 @@ export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,d
   $('cityOverlay').hidden=false;
   $('cityOverlay').querySelector('section').scrollTop=0;
   $('activityTitle').textContent=title;$('activityInfo').textContent=detail;
-  $('activityType').textContent=kind==='map'?'Navigation':world.mode==='training'?'Driving school · '+(lesson+1)+' / '+lessons.length:world.pursuit?'Police pursuit':'Free drive';
+  $('activityType').textContent=kind==='map'?'Navigation':delivery?'Timed delivery · '+(activityIndex+1)+' / '+deliveries.length:world.mode==='training'?'Driving school · '+(activityIndex+1)+' / '+lessons.length:world.pursuit?'Police pursuit':'Free drive';
   $('cityPrimary').textContent=primary;$('cityPrimary').onclick=cb;
   $('cityRestart').hidden=!again;$('fullMap').hidden=kind!=='map';$('mapList').replaceChildren();
  }
@@ -125,8 +140,10 @@ export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,d
  function navigation(){
   if(!world||paused&&pauseKind!=='map')return;
   if(paused){resume();return;}
-  pause('map','Night City',world.mode==='roam'?'Choose a landmark. Follow the mint route on your map.':world.pursuit?'The red markers are patrols. Find a turn to break away.':'The mint route marks the training area.','Resume',resume);
+  const help=delivery?'Drive through the mint gate at '+LANDMARKS[goal].name+'. '+delivery.remaining.toFixed(1)+' seconds left. Timer paused.':world.mode==='roam'?'Choose a landmark. Follow the mint route on your map.':world.pursuit?'The red markers are patrols. Find a turn to break away.':'The mint route marks the training area.';
+  pause('map',delivery?delivery.job.title:'Night City',help,'Resume',resume);
   drawCityMap($('fullMap'),world,route,profile.visited,true);
+  convoy.map(route,profile.visited);
   if(world.mode!=='roam')return;
   for(const [i,v] of LANDMARKS.entries()){
    const b=document.createElement('button');b.className='secondary';
@@ -136,12 +153,15 @@ export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,d
  }
  function placeGate(){
   if(gate)releaseModel(gate);gate=null;pointer.visible=false;
-  if(world.mode==='training'){
-   const rect=lessons[lesson].zone;
-   const horizontal=rect.d>rect.w&&lesson!==0;
-   gate=marker(horizontal?{...rect,w:rect.d,d:rect.w}:rect,'#58ffdd',lesson===0);
+  if(delivery){
+   goal=delivery.job.stops[delivery.stop];
+   gate=marker(deliveryZone(delivery),'#71ffdf',false);
+  }else if(world.mode==='training'){
+   const rect=lessons[activityIndex].zone;
+   const horizontal=rect.d>rect.w&&activityIndex!==0;
+   gate=marker(horizontal?{...rect,w:rect.d,d:rect.w}:rect,'#58ffdd',activityIndex===0);
    if(horizontal)gate.rotation.y=Math.PI/2;
-   route=[world.player,...(lesson===2?[{x:-46,z:250}]:[]),rect];
+   route=[world.player,...(activityIndex===2?[{x:-46,z:250}]:[]),rect];
   }else if(world.mode==='roam'&&goal!==null){
    gate=marker({...destination(goal),w:17,d:6},LANDMARKS[goal].color,false);
   }
@@ -156,11 +176,14 @@ export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,d
   dropActors();clearInput();
   const {car,upgrades}=driver();
   world=createCity(world.mode,car,upgrades);progress={};route=[];
-  if(world.mode==='training')world.speedLimit=lessons[lesson].limit;
+  convoy.reset(world);
+  delivery=world.mode==='delivery'?startDelivery(world,activityIndex):null;
+  if(world.mode==='training')world.speedLimit=lessons[activityIndex].limit;
   placeGate();lastMap=-9999;resume();
+  if(delivery)deliveryHud(guidance());
  }
  function start(mode,index=0){
-  lesson=index;
+  activityIndex=index;
   setMode('city');group.visible=true;
   if(!built){buildCityWorld(group);group.add(actors);built=true;}
   scene.background=new T.Color(0x080b25);scene.fog.color.set(0x191b43);scene.fog.density=.0031;
@@ -169,30 +192,72 @@ export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,d
   if(mode==='roam')goal=profile.visited.includes(2)?-1:2;
   if(goal===-1)goal=LANDMARKS.findIndex((_,i)=>!profile.visited.includes(i));
   if(goal===-1)goal=null;
-  world={mode};auto=mode==='training'?lessons[lesson].auto:profile.autoGo;
+  world={mode};auto=mode==='training'?lessons[activityIndex].auto:profile.autoGo;
   reset();autoLabel();
-  $('cityMode').textContent=world.pursuit?'Pursuit':mode==='training'?'Lesson '+(index+1):'Free drive';
-  $('chaseMeter').hidden=!world.pursuit;
+  if(!delivery)$('cityMode').textContent=world.pursuit?'Pursuit':mode==='training'?'Lesson '+(index+1):'Free drive';
+  $('chaseMeter').hidden=!world.pursuit&&!delivery;
   $('cityCruise').hidden=mode==='training';
-  $('resetCity').textContent=mode==='training'?'Retry lesson':world.pursuit?'Retry chase':'Reset car';
-  if(mode==='training')pause('intro',lessons[lesson].title,lessons[lesson].goal,'Start lesson',resume);
+  $('resetCity').textContent=delivery?'Retry delivery':mode==='training'?'Retry lesson':world.pursuit?'Retry chase':'Reset car';
+  if(delivery){
+   const {job}=delivery,stops=job.stops.map(i=>LANDMARKS[i].name);
+   const brief='Cargo loaded at '+LANDMARKS[job.from].name+'. Drive through the mint '+(stops.length>1?'gates':'gate')+' at '+stops.join(', then ')+'. Finish in '+job.limit+' seconds for '+job.prize+' CR.';
+   pause('intro',job.title,brief,'Start delivery',resume);
+   $('fullMap').hidden=false;drawCityMap($('fullMap'),world,route,profile.visited,true);
+  }
+  if(mode==='training')pause('intro',lessons[activityIndex].title,lessons[activityIndex].goal,'Start lesson',resume);
   if(world.pursuit)pause('intro','Lose the patrols','Stay more than '+ESCAPE_DISTANCE+' m away for '+ESCAPE_TIME+' seconds. If the police pin you down for '+CAPTURE_TIME+' seconds, you’re caught. Turn at a crossing and boost out of the corner.','Start pursuit',resume);
  }
  function lessonResult(result){
   if(result.passed){
-   const first=!profile.lessons.includes(lesson);
-   if(first){profile.lessons.push(lesson);reward(150);}
-   const next=lesson+1<lessons.length;
-   pause('result',first?'Passed · +150 CR':'Lesson passed',result.tip,next?'Next lesson':'Free drive',()=>next?start('training',lesson+1):start('roam'),true);
+   const first=!profile.lessons.includes(activityIndex);
+   if(first){profile.lessons.push(activityIndex);reward(150);}
+   const next=activityIndex+1<lessons.length;
+   pause('result',first?'Passed · +150 CR':'Lesson passed',result.tip,next?'Next lesson':'Free drive',()=>next?start('training',activityIndex+1):start('roam'),true);
   }else pause('result','Try again',result.tip,'Retry lesson',reset);
  }
  function details(title,text){
   $('cityDestination').textContent=title;$('routeDetail').textContent=text;
  }
+ function guidance(){
+  const guide=delivery?deliveryGuide(delivery,world.player):routeTo(world.player,destination(goal));
+  route=guide.route;
+  pointer.visible=!!guide.arrow;
+  if(guide.arrow){
+   const {x,z,heading,side}=guide.arrow;
+   pointer.position.set(x,4.3+.22*Math.sin(world.time*3),z);
+   pointer.rotation.y=-heading;pointer.scale.x=side;
+  }
+  return guide;
+ }
+ function deliveryHud(guide){
+  const {remaining,stop,job}=delivery;
+  const meter=$('chaseMeter').firstElementChild;
+  $('cityMode').textContent='Time '+(Math.ceil(remaining*10)/10).toFixed(1)+' s';
+  meter.style.background=remaining<=10?'#ff5674':'#71ffdf';
+  meter.style.width=100*remaining/job.limit+'%';
+  details('Stop '+(stop+1)+'/'+job.stops.length+' · '+LANDMARKS[goal].name,guide.turn+' · '+guide.distance+' m to gate');
+ }
+ function deliver(){
+  const result=deliveryStep(delivery,world,profile.deliveryBests);
+  if(result?.next){placeGate();lastMap=-9999;}
+  deliveryHud(guidance());
+  if(result?.expired){
+   pause('result','Time’s up','You reached '+delivery.stop+' of '+delivery.job.stops.length+' stops. Save boost for long straights and brake before turns.','Retry delivery',reset);
+  }
+  if(result?.paid){
+   reward(result.paid);
+   const next=activityIndex+1<deliveries.length;
+   const best=profile.deliveryBests[delivery.job.id];
+   const text=delivery.job.title+' in '+result.elapsed.toFixed(2)+' s. '+(result.record?'New personal best!':'Best time '+best.toFixed(2)+' s.');
+   pause('result','Delivered · +'+result.paid+' CR',text,next?'Next delivery':'Free drive',()=>next?start('delivery',activityIndex+1):start('roam'),true);
+  }
+ }
  function tick(dt,controls){
+  if(delivery)dt=Math.min(dt,delivery.remaining);
   stepCity(world,dt,{...controls,autoGo:auto});
-  const p=world.player;
-  if(world.pursuit){
+  if(delivery){
+   deliver();
+  }else if(world.pursuit){
    const meter=$('chaseMeter').firstElementChild;
    meter.style.background=world.capture?'#ff5674':'#6fffd5';
    meter.style.width=100*(world.capture||world.escape)+'%';
@@ -203,18 +268,12 @@ export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,d
     pause('result',won?'Escaped · +450 CR':'Caught',Math.round(world.time)+' seconds in pursuit. '+(won?'You left the patrols behind.':'Try saving boost for the next turn.'),'Race again',reset);
    }
   }else if(world.mode==='training'){
-   const result=lessonStep(lesson,world,controls,progress,dt);
-   details(lessons[lesson].title,result.tip);
+   const result=lessonStep(activityIndex,world,controls,progress,dt);
+   details(lessons[activityIndex].title,result.tip);
    if(result.passed||result.failed)lessonResult(result);
   }else{
    if(goal!==null){
-    const guide=routeTo(p,destination(goal));route=guide.route;
-    pointer.visible=!!guide.arrow;
-    if(guide.arrow){
-     const {x,z,heading,side}=guide.arrow;
-     pointer.position.set(x,4.3+.22*Math.sin(world.time*3),z);
-     pointer.rotation.y=-heading;pointer.scale.x=side;
-    }
+    const guide=guidance();
     details(LANDMARKS[goal].name+' · '+guide.distance+' m',guide.turn);
     if(guide.arrived){
      const fresh=!profile.visited.includes(goal);
@@ -227,8 +286,12 @@ export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,d
   }
  }
  function frame(dt,now,controls){
+  convoy.frame(world,group,dt,now,paused);
+  // The map has its own live markers. Avoid rendering two full 3D views
+  // under the map while a driver is parked waiting for friends.
+  if(paused&&world.peers)return;
   if(!paused){
-   if(world.mode==='training'&&lesson!==3)controls.boost=false;
+   if(world.mode==='training'&&activityIndex!==3)controls.boost=false;
    for(let left=dt;left>1e-6&&!paused;left-=.05)tick(Math.min(.05,left),controls);
   }
   const p=world.player;
@@ -236,7 +299,7 @@ export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,d
   $('cityVelocity').textContent=(p.speed<-.15?'R ':'')+Math.round(Math.abs(p.speed)*3.6)+' km/h';
   $('cityBattery').firstElementChild.style.width=p.energy+'%';
   $('cityEnergy').textContent=p.boosting?'BOOST':Math.round(p.energy)+'% energy';
-  $('boostBtn').disabled=Boolean(p.recharging)||world.mode==='training'&&lesson!==3;
+  $('boostBtn').disabled=Boolean(p.recharging)||world.mode==='training'&&activityIndex!==3;
   updateCityWorld(group,world.time*1000,camera.position);
   for(const car of [...world.traffic,...world.police]){
    let model=models.get(car.id);
@@ -260,6 +323,11 @@ export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,d
  $('cityRestart').onclick=$('resetCity').onclick=reset;
  $('pursuit').onclick=()=>start('police');
  $('freeRoam').onclick=()=>start('roam');
+ $('deliveries').onclick=()=>{
+  const list=$('chooseDelivery');list.hidden=!list.hidden;
+  $('deliveries').setAttribute('aria-expanded',String(!list.hidden));
+  if(!list.hidden)list.scrollIntoView({block:'nearest'});
+ };
  $('lessons').onclick=()=>{const list=$('chooseLesson');list.hidden=!list.hidden;if(!list.hidden)list.scrollIntoView({block:'nearest'});};
  document.addEventListener('keydown',e=>{
   if(!world||e.repeat)return;
@@ -267,5 +335,5 @@ export function installCity({scene,camera,view,raceAudio,moon,skyLight,profile,d
   if(e.code==='Escape')paused&&pauseKind==='map'?resume():exit();
  });
  updateProgress();
- return {frame,stop};
+ return {frame,stop,start};
 }

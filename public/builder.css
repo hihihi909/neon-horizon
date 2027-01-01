@@ -80,6 +80,22 @@
 }
 #circuitBuilder .cb-name{grid-template-columns:minmax(0,1fr) 72px}
 #circuitBuilder [data-action=save]{background:#233541;color:var(--cb-accent)}
+#circuitBuilder .cb-codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px}
+#circuitBuilder .cb-codes button{color:var(--cb-accent);font-size:14px;padding:8px 4px;background:#192836}
+#circuitBuilder .cb-contents input.cb-code{
+  min-width:0;min-height:56px;padding:8px 3px;border-radius:14px;text-align:center;
+  font:650 clamp(20px,6.5vw,27px) ui-monospace,monospace;letter-spacing:.09em;
+  color:var(--cb-accent);text-transform:uppercase
+}
+#circuitBuilder .cb-code::placeholder{color:#8193a6}
+#circuitBuilder .cb-summary{
+  display:flex;align-items:center;gap:14px;padding:12px 14px;background:#090f16;
+  border:1px solid var(--cb-line);border-radius:16px;overflow-wrap:anywhere
+}
+#circuitBuilder .cb-summary .cb-thumb{color:var(--tile);width:32%;height:auto;stroke-width:21}
+#circuitBuilder .cb-summary b{font-size:18px;letter-spacing:-.025em}
+#circuitBuilder .cb-summary small{display:block;font-size:13px;color:var(--cb-dim);margin-top:5px}
+#circuitBuilder .cb-contents{grid-template-columns:minmax(0,1fr)}
 #circuitBuilder .cb-presets{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 #circuitBuilder .cb-presets button{
   display:flex;flex-direction:column;justify-content:end;padding:10px 0;font-size:11px;gap:8px
@@ -143,7 +159,7 @@
 }
 @media(max-width:950px) and (orientation:portrait),(max-width:610px){
   #circuitBuilder{padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
-  #circuitBuilder .cb-window{min-height:703px;max-height:none;gap:6px}
+  #circuitBuilder .cb-window{min-height:750px;max-height:none;gap:6px}
   #circuitBuilder .cb-head h2{font-size:19px}
   #circuitBuilder .cb-head button{min-width:0;padding:4px;gap:4px;font-size:13px}
   #circuitBuilder .cb-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:10px}

@@ -135,10 +135,70 @@ body[data-mode=city] #toast{bottom:auto;top:calc(28% + var(--safe-top));left:50%
 }
 
 header #net{margin-left:auto}
-#soundToggle{pointer-events:auto;touch-action:manipulation;display:flex;align-items:center;justify-content:center;gap:7px;flex-shrink:0;min-width:44px;height:44px;padding:0 13px;margin:0 0 0 8px;color:#d6f4ff;background:#121720de;border:1px solid #323f50;border-radius:24px;font:600 12px system-ui;letter-spacing:0}
+#soundToggle{width:auto;pointer-events:auto;touch-action:manipulation;display:flex;align-items:center;justify-content:center;gap:7px;flex-shrink:0;min-width:44px;height:44px;padding:0 13px;margin:0 0 0 8px;color:#d6f4ff;background:#121720de;border:1px solid #323f50;border-radius:24px;font:600 12px system-ui;letter-spacing:0}
 #soundToggle[aria-pressed=true] .muted,#soundToggle[aria-pressed=false] .waves{display:none}
 @media(max-width:760px){
  #soundToggle{margin-left:0;padding:0;width:44px}
  #soundToggle span{display:none}
  header #net{min-width:0}
+}
+
+/* Night City 3.1 */
+.delivery-art{background:linear-gradient(140deg,#583d29,#392721);color:#ffcc88}
+.convoy-art{background:linear-gradient(140deg,#303568,#2a2752);color:#bdc8ff}
+.delivery-art svg,.convoy-art svg{width:31px;height:31px;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:2}
+#lobby #chooseDelivery .secondary{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:10px;padding:13px 14px;background:#151a22;border:1px solid #363f50;line-height:1.26}
+#chooseDelivery small{display:block;color:#b0c4d8;font-size:13px;font-weight:500;margin-top:5px}
+#chooseDelivery b{white-space:nowrap;color:#ffcf89;font-size:14px}
+#lobby #deliveries[aria-expanded=true]{border-color:#bd9767}
+#convoySheet{margin:auto;overscroll-behavior:contain;touch-action:pan-y;width:min(432px,calc(100% - 24px));max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 30px);padding:22px;color:#f5faff;border-radius:24px;background:linear-gradient(155deg,#1c263b,#10141e 65%);border:1px solid #465066;box-shadow:0 24px 85px #0009}
+#convoySheet::backdrop{background:#020614b8;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#convoySheet h2,#convoySheet h3{margin:5px 0 0;letter-spacing:-.7px}
+#convoySheet h2{font-size:28px}
+#convoySheet h3{font-size:20px}
+#convoySheet p,#convoyRooms{font-size:15px;color:#bed1e4;line-height:1.4;margin:12px 0}
+#convoySheet label{display:block;margin:16px 0 6px;font-size:14px;color:#c3d2eb;font-weight:600}
+#convoySheet input{display:block;max-width:none;min-width:0;width:100%;padding:12px 14px;border-radius:13px;border:1px solid #394658;background:#0b121f;color:#fff;font-size:16px;outline-offset:2px}
+#convoySheet button{font-size:15px;min-height:46px;margin:0;border-radius:14px;padding:12px 10px}
+#convoySheet .secondary,#cityInvite{background:#253249;border:1px solid #41526c;color:#d1ecff}
+#convoySheet button:disabled{opacity:.45}
+#convoySheet .convoy-heading,.convoy-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#convoySheet .convoy-heading button,.convoy-row button{width:auto;min-width:76px}
+#convoySheet .convoy-heading #convoyBack{width:44px;min-width:44px;min-height:44px;border-radius:50%;padding:0;font:400 25px system-ui}
+.convoy-grid,.convoy-code{display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+.convoy-code{grid-template-columns:minmax(0,1fr) auto;border-top:1px solid #344053;margin-top:18px;padding-top:18px}
+#convoyCode{text-transform:uppercase;letter-spacing:1px}
+#convoyCode::placeholder{text-transform:none;letter-spacing:0}
+#convoyStatus{font-size:14px;color:#abebed;margin:10px 0 14px}
+.convoy-row{border-top:1px solid #344053;gap:10px;padding:11px 0}
+.convoy-row>span{min-width:0;flex:1;font-size:16px;font-weight:700;overflow-wrap:anywhere;color:#f2f8fd}
+.convoy-row small{display:block;font-weight:500;font-size:13px;color:#b7c9de}
+#cityInvite{margin:0 0 10px;padding:11px 12px;color:#aaf4ed;letter-spacing:.4px;font-variant-numeric:tabular-nums}
+#convoyRoster{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+#convoyRoster span{padding:5px 8px;font-size:13px;border-radius:10px;background:#202c40;display:flex;align-items:center;gap:6px;max-width:100%;overflow-wrap:anywhere}
+#convoyRoster span:before{content:'';flex:none;width:9px;height:9px;border-radius:50%;background:var(--driver)}
+.city-sheet #activityTitle{overflow-wrap:anywhere}
+#cityOverlay:has(#convoyDetails:not([hidden])){background:radial-gradient(ellipse at 50% 80%,#1f2348 0,#0e1327 50%,#050a17 100%)}
+#cityOverlay:has(#convoyDetails:not([hidden])) .city-sheet{padding:16px}
+#cityOverlay:has(#convoyDetails:not([hidden])) h2{font-size:23px;margin:5px 0}
+#cityOverlay:has(#convoyDetails:not([hidden])) p{margin:6px 0 10px;font-size:14px}
+#cityOverlay:has(#convoyDetails:not([hidden])) #fullMap{max-width:min(234px,27vh)}
+@media(orientation:landscape) and (max-height:550px){
+ .city-sheet:has(#convoyDetails:not([hidden])){display:grid;grid-template-columns:38% minmax(0,1fr);gap:6px 14px;width:min(670px,100%);align-items:center}
+ #cityOverlay:has(#convoyDetails:not([hidden])) #fullMap{max-width:100%;width:min(100%,51vh);margin:auto;grid-column:1;grid-row:2/5}
+ #cityOverlay:has(#convoyDetails:not([hidden])) #activityInfo,#cityOverlay:has(#convoyDetails:not([hidden])) #activityType{display:none}
+ #cityOverlay:has(#convoyDetails:not([hidden])) h2{grid-column:1;grid-row:1;text-align:center;font-size:19px;margin:0}
+ .city-sheet #convoyDetails{grid-column:2;grid-row:1/3}
+ #convoyRoster{margin:6px 0}
+ #cityInvite{margin:0;padding:9px}
+ .city-sheet:has(#convoyDetails:not([hidden])) #mapList{grid-column:2;grid-row:3}
+ .city-sheet:has(#convoyDetails:not([hidden])) #mapList button{min-height:40px;padding:7px}
+ .city-sheet:has(#convoyDetails:not([hidden])) #cityPrimary{grid-column:2;grid-row:4;margin-top:0}
+ .city-sheet:has(#convoyDetails:not([hidden])) #cityBack{grid-column:1;grid-row:5;margin-top:0}
+}
+@media(max-width:360px),(max-height:500px){
+ #convoySheet{padding:15px}
+ #convoySheet h2{font-size:24px}
+ #convoySheet p{font-size:14px}
+ #convoySheet button{font-size:14px;padding:10px 8px}
 }

@@ -299,6 +299,22 @@ function separate(a,b) {
   hit(a,closing);
   hit(b,closing);
 }
+// Each city client controls only its own car. Resolve contact locally, keeping
+// the remote pose intact so two clients cannot overwrite each other's input.
+export function cityGuest(driver){
+  return actor('guest',driver.id,driver.car,driver.x,driver.z,driver.angle);
+}
+function guestContact(a,b){
+  if(Math.abs(a.x-b.x)>8||Math.abs(a.z-b.z)>8)return;
+  const ra=footprint(a),rb=footprint(b),c=contact(ra,rb);
+  if(!c)return;
+  a.x-=c.nx*(c.depth+.001);a.z-=c.nz*(c.depth+.001);
+  const af=ra.rz*c.nx-ra.rx*c.nz,bf=rb.rz*c.nx-rb.rx*c.nz;
+  const closing=a.speed*af-b.speed*bf;
+  if(closing<=0)return;
+  a.speed=clamp(a.speed-af*closing*.65,-8,CITY_BOOST);
+  hit(a,closing);
+}
 function updatePursuit(world,dt) {
   world.nearest=Math.min(...world.police.map(v=>distance(v,world.player)));
   if(!world.pursuit)return;
@@ -326,6 +342,7 @@ export function stepCity(world,dt,input={}) {
     for(let i=0;i<actors.length;i++) {
       for(let j=i+1;j<actors.length;j++)separate(actors[i],actors[j]);
     }
+    if(world.peers)for(const other of world.peers)guestContact(world.player,other);
     for(const p of actors)contain(p);
     updatePursuit(world,tick);
     remaining-=tick;

@@ -69,9 +69,26 @@ export function drawCityMap(canvas,world,route,visited,large=false){
    ctx.fillStyle='#071525';ctx.font='900 22px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(visited.includes(i)?'✓':String(i+1),at.x,at.z);
   }
  }
- if(world.mode==='training'&&route?.length)dot(route.at(-1),'#91ffcf',18);
+ if((world.mode==='training'||world.mode==='delivery')&&route?.length){
+  const dest=route.at(-1);
+  if(world.mode==='delivery')dot(dest,'#071326',26);
+  dot(dest,'#91ffcf',18);
+ }
  for(const car of world.traffic)dot(car,'#91a2b6',large?4:5);
  for(const car of world.police)dot(car,world.pursuit?'#ff4773':'#7ca7ff',13);
+ const labels=[];
+ for(const v of world.peers||[]){
+  dot(v,'#081525',large?14:19);
+  dot(v,v.tint,large?10:13);
+  if(large){
+   const x=Math.max(-286,Math.min(286,v.x)),side=v.z<0?1:-1;
+   let z=v.z+side*60;
+   while(labels.some(l=>Math.abs(l.x-x)<182&&Math.abs(l.z-z)<49)||Math.abs(x-p.x)<106&&Math.abs(z-p.z)<52)z+=side*49;
+   labels.push({x,z});
+   ctx.fillStyle='#081025ee';ctx.fillRect(x-90,z-23,180,46);
+   ctx.fillStyle=v.tint;ctx.font='700 35px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v.name,x,z,166);
+  }
+ }
  ctx.save();ctx.translate(p.x,p.z);ctx.rotate(p.angle);ctx.beginPath();
  ctx.moveTo(0,-31);ctx.lineTo(21,22);ctx.lineTo(0,13);ctx.lineTo(-21,22);ctx.closePath();
  ctx.strokeStyle='#061022';ctx.lineWidth=9;ctx.stroke();ctx.fillStyle='#ecffff';ctx.fill();ctx.restore();

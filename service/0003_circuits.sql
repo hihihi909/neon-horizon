@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS circuit_codes (
+  code TEXT PRIMARY KEY NOT NULL,
+  layout TEXT NOT NULL UNIQUE
+);

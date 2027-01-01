@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
 const wss=new WebSocketServer({server,maxPayload:4096});
 wss.on('connection',ws=>{
  const token=crypto.randomUUID();
- let room=null,identity,chain=Promise.resolve(),last=0;
+ let room=null,identity,inCity=false,chain=Promise.resolve(),last=0;
  function enqueue(message){
   chain=chain.then(async()=>{
    if(message.identity)identity=message.identity;
@@ -27,6 +27,7 @@ wss.on('connection',ws=>{
    if(message.type==='leave')room=null;
    for(const m of response.messages||[]){
     if(m.type==='joined')room=m.room;
+    if(m.type==='convoy'&&!m.problem&&m.action!=='list')inCity=m.action!=='leave';
     if(m.type==='error'&&m.message.includes('expired'))room=null;
     if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(m));
    }
@@ -36,6 +37,6 @@ wss.on('connection',ws=>{
  enqueue({type:'list'});
  const timer=setInterval(()=>{if(Date.now()-last>(room?90:1000))enqueue({type:room?'poll':'list'});},50);
  ws.on('message',raw=>{try{const m=JSON.parse(raw);if(typeof m?.type==='string')enqueue(m);}catch{}});
- ws.on('close',()=>{clearInterval(timer);enqueue({type:'leave'});});
+ ws.on('close',()=>{clearInterval(timer);if(inCity)enqueue({type:'convoy',action:'leave'});enqueue({type:'leave'});});
 });
 server.listen(Number(process.env.PORT)||8080,'0.0.0.0',()=>console.log('Neon Horizon listening on port '+(process.env.PORT||8080)));

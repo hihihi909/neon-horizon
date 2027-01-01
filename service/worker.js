@@ -1,3 +1,5 @@
+import {manageConvoy} from './convoy.js';
+import {manageCircuit} from './circuit-codes.js';
 import {manageTeam,racingTeam} from './teams.js';
 import {normalizeCar} from '../public/car-designs.js';
 import {TRACKS,setTrack,cleanCircuit} from '../public/tracks.js';
@@ -165,7 +167,7 @@ export default {async fetch(request,env){
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(path==='/health'||path==='/'){
   await db.prepare('SELECT 1 FROM finishes LIMIT 1').first();
-  return json({ok:true,service:'Neon Horizon Racing',edition:'3.0',course:COURSE_ID,tracks:TRACKS.map(t=>t.id)});
+  return json({ok:true,service:'Neon Horizon Racing',edition:'3.1',course:COURSE_ID,tracks:TRACKS.map(t=>t.id)});
  }
  if(path!=='/race'||request.method!=='POST')return json({error:'Not found'},404);
  try{
@@ -175,7 +177,9 @@ export default {async fetch(request,env){
   if(course!==COURSE_ID)return json({messages:m.type==='list'?[{type:'lobbies',rooms:[]}]:error('Refresh Neon Horizon to play the new edition.')});
   let messages=[];
   const code=['board','create','join','team'].includes(m.type)?await publicCode(validId(identity)?identity:token):null;
-  if(m.type==='team')messages=[await manageTeam(db,code,m,now)];
+  if(m.type==='convoy')messages=[await manageConvoy(db,token,m,now)];
+  else if(m.type==='circuit')messages=[await manageCircuit(db,m)];
+  else if(m.type==='team')messages=[await manageTeam(db,code,m,now)];
   else if(m.type==='board')messages=[await board(db,m,code,now)];
   else if(m.type==='create'){
    const p=makePlayer(token,code,m,now,0),id=crypto.randomUUID(),event=Object.hasOwn(modes,m.event)?m.event:'open';
