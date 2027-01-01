@@ -10,6 +10,60 @@ import {createView,releaseModel,putCar} from './driver-view.js';
 import {buildRaceWorld,updateRaceWorld} from './race-world.js';
 import {normalizePower,activatePower,requestPit,weatherAt,COURSE_ID,TRACK_LENGTH,LAP_COUNT,BASE_SPEED,sampleTrack,racePose,advanceDriver,simulateRace,initialDriver,launchDisc,eligibleTargets,rankDrivers,lapNumber,normalizeAbility,normalizeUpgrades,carPerformance,wrapAngle,resolveCollisions} from './race-physics.js';
 const $=id=>document.getElementById(id), canvas=$('world');
+
+// Game-only original synthesized race effects; no external files or music.
+const raceAudio=(()=>{
+ const button=document.createElement('button');
+ button.type='button';button.style.cssText='font:inherit;font-size:12px;min-width:44px;padding:7px 9px;margin-left:8px;border-radius:12px;touch-action:manipulation;';
+ document.querySelector('header').append(button);
+ let muted=false,ac,master,engine,engineGain,filter,lastImpact=0,previous={},active=0;
+ try{muted=localStorage.getItem('neon-audio-muted')==='1'}catch{}
+ function label(){button.textContent=muted?'Sound off':'Sound on';button.setAttribute('aria-pressed',String(!muted));button.setAttribute('aria-label',muted?'Enable game sound':'Mute game sound')}
+ function unlock(){
+  if(muted)return;
+  try{
+   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
+   if(!ac){
+    ac=new Audio();master=ac.createGain();master.gain.value=.28;
+    const compressor=ac.createDynamicsCompressor();master.connect(compressor);compressor.connect(ac.destination);
+    engine=ac.createOscillator();engine.type='triangle';engine.frequency.value=40;
+    filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=230;
+    engineGain=ac.createGain();engineGain.gain.value=0;engine.connect(filter);filter.connect(engineGain);engineGain.connect(master);engine.start();
+   }
+   if(ac.state!=='running')ac.resume().catch(()=>{});
+  }catch{}
+ }
+ function beep(from,to,length,volume,type='sine'){
+  if(muted||!ac||ac.state!=='running'||document.hidden||active>=6)return;
+  try{
+   const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;
+   o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+length);
+   g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(volume,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+length);
+   active++;o.connect(g);g.connect(master);o.onended=()=>{active=Math.max(0,active-1);o.disconnect();g.disconnect()};
+   o.start(t);o.stop(t+length+.008);
+  }catch{}
+ }
+ function silence(){if(engineGain&&ac)engineGain.gain.setTargetAtTime(0,ac.currentTime,.04);previous={};}
+ function step(p,d,phase,remaining,waiting,lap){
+  if(!ac||ac.state!=='running'||muted||document.hidden){if(engineGain)engineGain.gain.setTargetAtTime(0,ac.currentTime,.05);return}
+  const count=Math.ceil(remaining),running=phase==='racing'&&!waiting,speed=Math.max(0,d.speed||0),boost=running&&!!d.boosting,impact=(d.impact||0)>.25;
+  if(phase==='countdown'&&count!==previous.count&&count<=3&&count>=1)beep(460,460,.11,.18);
+  if(phase==='racing'&&previous.phase==='countdown')beep(720,940,.22,.21);
+  if(boost&&!previous.boost)beep(130,780,.22,.20,'triangle');
+  if(impact&&!previous.impact&&ac.currentTime-lastImpact>.18){lastImpact=ac.currentTime;beep(115,31,.17,.20,'square')}
+  if(waiting&&!previous.waiting)beep(330,1000,.38,.17,'triangle');
+  if(lap>previous.lap&&!waiting)beep(520,1020,.20,.16);
+  if(p.empTime&&!previous.emp)beep(600,60,.24,.13,'triangle');
+  engine.frequency.setTargetAtTime(35+speed*2.9,ac.currentTime,.055);
+  filter.frequency.setTargetAtTime(boost?850:170+speed*12,ac.currentTime,.055);
+  engineGain.gain.setTargetAtTime(running ? .05 + Math.min(.13,speed*.0027)+(boost?.06:0) : 0,ac.currentTime,.065);
+  previous={phase,count,boost,impact,waiting,lap,emp:!!p.empTime};
+ }
+ button.addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('neon-audio-muted',muted?'1':'0')}catch{}if(muted){if(master&&ac)master.gain.setTargetAtTime(0,ac.currentTime,.02)}else{unlock();if(master&&ac)master.gain.setTargetAtTime(.28,ac.currentTime,.02);beep(280,680,.1,.12)}label()});
+ document.addEventListener('pointerdown',unlock,{capture:true,passive:true});document.addEventListener('keydown',e=>{if(!e.repeat)unlock()},true);document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()});
+ label();return {step,silence};
+})();
+
 const renderer=new T.WebGLRenderer({canvas,antialias:true});const touchDevice=matchMedia("(pointer: coarse)");renderer.setPixelRatio(Math.min(devicePixelRatio,touchDevice.matches?1.65:2));renderer.setSize(innerWidth,innerHeight,false);renderer.toneMapping=T.ACESFilmicToneMapping;
 const scene=new T.Scene();scene.background=new T.Color('#071327');scene.fog=new T.FogExp2('#09172d',.009);
 const camera=new T.PerspectiveCamera(74,innerWidth/innerHeight,.1,1400);scene.add(camera);
@@ -91,7 +145,7 @@ function updateLayout(){
 }
 function scheduleLayout(){if(!layoutQueued){layoutQueued=true;requestAnimationFrame(updateLayout);}}
 function setMode(m){
- if(mode==='race'&&m!=='race')leaveView();
+ if(mode==='race'&&m!=='race'){leaveView();raceAudio.silence();}
  mode=m;document.body.dataset.mode=m;keys.clear();if(m==='race')$('toast').textContent='';
  for(const b of document.querySelectorAll('#touch button'))b.classList.remove('pressed');
  for(const id of ['panel','garage','lobby','room','raceHUD','settingsPanel','results'])visible(id,id===m||(m==='title'&&id==='panel')||(m==='race'&&id==='raceHUD')||(m==='settings'&&id==='settingsPanel'));
@@ -560,6 +614,7 @@ function trackCamera(p,back,side,height,lead=0){
 }
 function raceFrame(dt,now){
  if(replayAt){
+  raceAudio.silence();
   const clip=recorder.replay(now-replayAt);
   if(clip.done){endReplay();return;}
   const me=clip.players.find(p=>p.id===recorder.id),weather=weatherAt(clip.time/1000);
@@ -590,6 +645,7 @@ function raceFrame(dt,now){
   if(now-lastInput>50){send({type:'input',...input()});lastInput=now;}
   display=predictOnline(p,dt);
  }
+ raceAudio.step(p,display,phase,remaining,p.finish!==null,lapNumber(p));
  if(phase==='racing')recorder.capture(p.finish??time,players,p);
  if(practice&&p.finish!==null&&(localType!=='teams'||players.every(v=>v.finish!==null)||time-p.finish>40000)){
   finishLocal();return;
@@ -687,3 +743,4 @@ if('ResizeObserver' in window){const observer=new ResizeObserver(scheduleLayout)
 installGarage({getCar:()=>carSpec,getSaved:()=>savedSpec,getPreview:()=>preview,profile,toast,openGarage,setMode,scheduleLayout,selectDimensionTab,selectDesign,rebuild,
  setView:angle=>{previewAngle=angle;updateViewAngle();},activate:spec=>{savedSpec=spec;carSpec=normalizeCar(spec);rebuild();}});
 setMode('title');updateLayout();updateOnlineControls();refreshOfflineBadge();installOffline();
+
