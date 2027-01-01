@@ -23,6 +23,115 @@ const courses={
 const courseCache=new Map();
 let activeCourse;
 const trackMix=(a,b,t)=>a+(b-a)*t;
+export const CIRCUIT_KEY='neonCircuits3';
+export const CIRCUIT_LIMITS={width:600,height:480,min:4,max:18};
+export const SCENES=[
+  {id:'city',name:'Night',sky:0x0b1427,fog:0x162336,accent:'#74eeff'},
+  {id:'metro',name:'Metro',sky:0x170f32,fog:0x311c4a,accent:'#ff87c8'},
+  {id:'sky',name:'Sky',sky:0x689bd6,fog:0xbcddf1,accent:'#a7ffe3'}
+];
+const dist2D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+
+// Replace each sketched corner with a circular fillet tangent to both roads.
+// The editor renders this exact sequence, including the chosen start point.
+export function planCircuit(nodes,hills=true) {
+  const {width,height,min,max}=CIRCUIT_LIMITS;
+  const fail=(error,blocked=[])=>({error,blocked,path:[],length:0});
+  if(!Array.isArray(nodes)||nodes.length>max)return fail('Use up to '+max+' points.');
+  if(nodes.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||
+    p[0]<0||p[0]>width||p[1]<0||p[1]>height))return fail('Keep every point inside the grid.');
+  if(nodes.length<min)return fail('Add '+(min-nodes.length)+' more '+(nodes.length===min-1?'point':'points')+' to close the circuit.');
+  const n=nodes.length,at=i=>nodes[(i+n)%n];
+  for(let i=0;i<n;i++)if(dist2D(at(i),at(i+1))<42)return fail('Move the highlighted points farther apart.',[i,(i+1)%n]);
+  const corners=[];
+  for(let i=0;i<n;i++){
+    const a=at(i-1),b=at(i),c=at(i+1),ab=dist2D(a,b),bc=dist2D(b,c);
+    const incoming=Math.atan2(b[1]-a[1],b[0]-a[0]);
+    const bend=wrapAngle(Math.atan2(c[1]-b[1],c[0]-b[0])-incoming);
+    if(Math.abs(bend)<.001){corners.push([b]);continue;}
+    const tangent=Math.tan(Math.abs(bend)/2);
+    const radius=Math.min(76,Math.min(ab,bc)*.45/tangent);
+    if(radius<20)return fail('Open up the highlighted corner. The bend is too tight.',[i]);
+    const d=radius*tangent, r=radius*Math.sign(bend);
+    const x=b[0]-d*Math.cos(incoming)-r*Math.sin(incoming);
+    const z=b[1]-d*Math.sin(incoming)+r*Math.cos(incoming);
+    const arc=[],count=Math.ceil(Math.abs(bend)*radius/1.6);
+    for(let j=0;j<=count;j++){
+      const angle=incoming+bend*j/count;
+      arc.push([x+r*Math.sin(angle),z-r*Math.cos(angle)]);
+    }
+    corners.push(arc);
+  }
+  let longest=0,grid=0;
+  const road=[];
+  for(let i=0;i<n;i++){
+    road.push(...corners[i]);
+    const a=road.at(-1),b=corners[(i+1)%n][0],d=dist2D(a,b);
+    const count=Math.ceil(d/1.6);
+    if(d>longest){
+      longest=d;
+      grid=road.length-1+Math.round(count*.55);
+    }
+    for(let j=1;j<count;j++)road.push([trackMix(a[0],b[0],j/count),trackMix(a[1],b[1],j/count)]);
+  }
+  const path=road.slice(grid).concat(road.slice(0,grid));
+  const distance=[0];
+  for(let i=1;i<=path.length;i++)distance.push(distance[i-1]+dist2D(path[i-1],path[i%path.length]));
+  const length=distance.at(-1);
+  if(length<340)return fail('Draw a wider circuit, at least 340 m long.');
+  if(length>3000)return fail('Shorten the circuit to 3 km or less.');
+  // Check the rounded geometry, not just the polygon. Leave space for two
+  // decks, rails and roadside objects, including across the start-line seam.
+  const cells=new Map();
+  for(let i=0;i<path.length;i++){
+    const [x,z]=path[i],cell=Math.floor(x/28)+Math.floor(z/28)*32;
+    for(let row=-32;row<=32;row+=32)for(let col=-1;col<=1;col++){
+      for(const j of cells.get(cell+row+col)||[]){
+        const gap=distance[i]-distance[j];
+        if(gap>40&&gap<length-40&&(x-path[j][0])**2+(z-path[j][1])**2<28**2){
+          return {...fail('Separate the marked roads. They cross or run too close.'),crossing:[path[i],path[j]],path,length};
+        }
+      }
+    }
+    if(!cells.has(cell))cells.set(cell,[]);
+    cells.get(cell).push(i);
+  }
+  const lift=hills?Math.min(17,length/82):0;
+  const dense=path.map(([u,v],i)=>{
+    const angle=Math.PI*distance[i]/length;
+    return [u-190,lift*(Math.sin(angle)**2+.48*Math.sin(2*angle)**2),v-240];
+  });
+  dense.push(dense[0]);
+  let actual=0;
+  for(let i=1;i<dense.length;i++){
+    const [x,y,z]=dense[i],a=dense[i-1];
+    actual+=Math.hypot(x-a[0],y-a[1],z-a[2]);
+  }
+  return {error:'',blocked:[],path,length:actual,dense};
+}
+
+let lastStored=null,customTracks=[];
+export function listTracks(){
+  let serialized;
+  try{serialized=globalThis.localStorage?.getItem(CIRCUIT_KEY)||'[]';}
+  catch{return [...TRACKS];}
+  if(serialized!==lastStored){
+    let data;
+    try{data=JSON.parse(serialized);}catch{data=[];}
+    const next=[];
+    if(Array.isArray(data))for(const record of data){
+      if(!/^custom-[a-z0-9-]{5,60}$/.test(record?.id)||typeof record.name!=='string'||
+         !record.name.trim()||next.some(t=>t.id===record.id))continue;
+      const scene=SCENES.find(s=>s.id===record.scene)||SCENES[0];
+      if(planCircuit(record.nodes,record.hills).error)continue;
+      next.push({...scene,id:record.id,custom:true,name:record.name.trim().slice(0,28),scene:scene.id,
+        nodes:record.nodes,hills:record.hills!==false,description:'Custom circuit · '+scene.name+' · '+(record.hills===false?'Flat':'Rolling')});
+    }
+    for(const old of customTracks)courseCache.delete(old.id);
+    lastStored=serialized;customTracks=next;
+  }
+  return [...TRACKS,...customTracks];
+}
 function trackSpline(a,b,c,d,t) {
   return b+.5*t*((-a+c)+t*((2*a-5*b+4*c-d)+t*(-a+3*b-3*c+d)));
 }
@@ -54,6 +163,9 @@ function buildCourseSamples(id){
     }
   }
   dense.push(dense[0]);
+  return resampleCourse(dense);
+}
+function resampleCourse(dense){
   const arc=[0];
   for(let i=1;i<dense.length;i++){
     const a=dense[i-1],b=dense[i];
@@ -90,9 +202,37 @@ function buildCourseSamples(id){
   }
   return {samples,count,step,length};
 }
-export function setTrack(id){
-  TRACK=TRACKS.find(track=>track.id===id)||TRACKS[0];
-  if(!courseCache.has(TRACK.id))courseCache.set(TRACK.id,buildCourseSamples(TRACK.id));
+// Room circuits are immutable snapshots. They have a separate, bounded cache
+// so a host cannot replace a guest's saved layout or practice ghost.
+const sharedCourses=new Map();
+export function cleanCircuit(data){
+  const scene=SCENES.find(s=>s.id===data?.scene);
+  const name=typeof data?.name==='string'?data.name.trim().slice(0,28):'';
+  if(!scene||!name||planCircuit(data.nodes,data.hills!==false).error)return null;
+  return {scene:scene.id,name,nodes:data.nodes,hills:data.hills!==false};
+}
+export function setTrack(id,shared=null){
+  if(shared&&typeof id==='string'&&id.startsWith('room-')){
+    if(!sharedCourses.has(id)){
+      const data=cleanCircuit(shared);
+      if(!data)throw Error('Invalid shared circuit');
+      const scene=SCENES.find(s=>s.id===data.scene);
+      const samples=resampleCourse(planCircuit(data.nodes,data.hills).dense);
+      const meta={...scene,...data,id,custom:true};
+      if(sharedCourses.size>=4)sharedCourses.delete(sharedCourses.keys().next().value);
+      sharedCourses.set(id,{meta,samples});
+    }
+    const saved=sharedCourses.get(id);
+    TRACK=saved.meta;
+    activeCourse=saved.samples;
+    TRACK_LENGTH=activeCourse.length;
+    FINISH_DISTANCE=TRACK_LENGTH*LAP_COUNT;
+    return TRACK;
+  }
+  const options=typeof id==='string'&&id.startsWith('custom-')?listTracks():TRACKS;
+  TRACK=options.find(track=>track.id===id)||TRACKS[0];
+  if(!courseCache.has(TRACK.id))courseCache.set(TRACK.id,TRACK.custom?
+    resampleCourse(planCircuit(TRACK.nodes,TRACK.hills).dense):buildCourseSamples(TRACK.id));
   activeCourse=courseCache.get(TRACK.id);
   TRACK_LENGTH=activeCourse.length;
   FINISH_DISTANCE=TRACK_LENGTH*LAP_COUNT;

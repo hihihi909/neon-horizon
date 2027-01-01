@@ -66,12 +66,12 @@ function cockpit(camera){
   animatePaint(paint,p.car,now);wheel.rotation.z=-(p.steering||0)*1.24;
   if(now-lastDash<75)return;lastDash=now;
   ctx.fillStyle='#03090f';ctx.fillRect(0,0,384,172);ctx.fillStyle=tint;
-  const km=Math.round(p.speed*3.6);
+  const km=Math.round(Math.abs(p.speed)*3.6);
   for(let i=0;i<18;i++){
    ctx.fillStyle=i>km/12?'#233543':i>13?'#ff5f57':tint;ctx.fillRect(9+i*20.6,6,16,15);
   }
   ctx.fillStyle=tint;ctx.font='bold 96px Arial';ctx.textAlign='center';ctx.fillText(km,144,115);
-  ctx.font='bold 56px Arial';ctx.fillText('G'+Math.max(1,Math.ceil(p.speed/9)),313,104);
+  ctx.font='bold 56px Arial';ctx.fillText(p.speed<-.15?'R':'G'+Math.max(1,Math.ceil(p.speed/9)),313,104);
   ctx.fillStyle='#fff';ctx.font='bold 29px Arial';ctx.fillText('KM/H     •     '+Math.round(p.energy)+'% ENERGY',192,155);
   map.needsUpdate=true;
  }

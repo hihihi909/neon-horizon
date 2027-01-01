@@ -1,5 +1,5 @@
 import {TRACKS} from './tracks.js';
-export const modes={open:'Quick race',ranked:'Ranked',weekly:'Weekly cup',teams:'Team race'};
+export const modes={open:'Quick race',ranked:'Ranked',weekly:'Weekly cup',teams:'Team race',crews:'Team duel'};
 export const teamNames=['Azure','Solar'];
 export function weekly(time=Date.now()){
  const period=604800000, monday=345600000;

@@ -142,7 +142,7 @@ function buildRoad(w){
   }
   for(let d=0;d<TRACK_LENGTH;d+=36) {
     const p=sampleTrack(d),q=rotation(p),s=d%72===0?1:-1;
-    if(!loop&&track.id!=='ocean'){
+    if(!loop&&track.id!=='ocean'&&(!track.custom||d!==0)){
       add('box',paint,fromTrack(p,s*10.15,3.9),.19,7.8,.19,q,0x39465c);
       add('box',paint,fromTrack(p,s*8.7,7.8),3.1,.26,.48,q,0x212838);
       add('box',lit,fromTrack(p,s*8.6,7.65),2.6,.15,.43,q,color);
@@ -184,6 +184,20 @@ function buildRoad(w){
   add('box',paint,fromTrack(p,0,6.8),22,1.7,.77,q,0x1a2332);
   for(const s of [-1,1])add('box',paint,fromTrack(p,s*10.5,3.6),.69,7.4,.69,q,0x27374d);
   for(let i=-2;i<=2;i++)add('box',w.signal,fromTrack(p,i*.74,5.26),.54,.39,.25,q);
+  if(track.custom){
+    // Place gates in the creator's local road frame. The fixed grandstand
+    // coordinates of the official circuits can intersect a hand-drawn road.
+    for(let i=1;i<3;i++){
+      const d=TRACK_LENGTH*i/3,point=sampleTrack(d),frame=rotation(point);
+      for(const side of [-1,1]){
+        add('box',paint,fromTrack(point,side*10.45,3.85),.42,7.7,.45,frame,0x253349);
+        add('box',lit,fromTrack(point,side*10.2,4.2),.08,6.8,.26,frame,color);
+      }
+      add('box',lit,fromTrack(point,0,7.6),21,.16,.34,frame,color);
+      sign(d,0,7.4,12,2.65,'SECTOR 0'+(i+1),track.name.toUpperCase());
+    }
+    return;
+  }
   // Pit garage and stadium, positioned along the starting straight.
   if(track.id==='ocean')return;
   add('box',paint,V(-17,1.45,36),11,5.5,77,undefined,0x1b2737);
@@ -228,7 +242,7 @@ function city(w,tokyo){
       add('box',lit,V(x+span/2,y-height/2,z+span/2),.4,height,.4,undefined,hue);
     }
   }
-  if(!tokyo)return;
+  if(!tokyo||w.track.custom)return;
   for(let d=0;d<TRACK_LENGTH;d+=44){
     const p=sampleTrack(d),q=new T.Quaternion().setFromAxisAngle(V(0,1,0),-p.angle),alt=p.y-6;
     add('box',windows,V(p.x,alt-26,p.z),24,52,32,q,0x605387);
@@ -274,7 +288,7 @@ function skyCircuit(w){
     add('ring',lit,o,13,13,13,q,0xe3ffff);
     add('ring',lit,fromTrack(sampleTrack(d+1.6),0,2.4),13,13,13,q,0x62e7fa);
   }
-  sign(361,0,8,17,2.7,'SUMMIT','CLOUD DECK     /     12 400 M');
+  if(!w.track.custom)sign(361,0,8,17,2.7,'SUMMIT','CLOUD DECK     /     12 400 M');
 }
 
 function particles(w,count,color,size,make,permanent=false){
@@ -497,8 +511,9 @@ export function buildRaceWorld(group){
     const p=sampleTrack(distance);
     batches.add('plane',neon(0xffffff,{map}),fromTrack(p,lane,h).addScaledVector(p.f3,-.57),width,height,1,rotation(p));
   };
+  const track=TRACK.custom?{...TRACK,id:({city:'grand-prix',metro:'tokyo',sky:'sky'})[TRACK.scene]}:TRACK;
   const w={
-    root,track:TRACK,sign,rand:random(42),add:batches.add,paint:solid(0xffffff),lit:neon(0xffffff),
+    root,track,sign,rand:random(42),add:batches.add,paint:solid(0xffffff),lit:neon(0xffffff),
     deck:solid(0x152039),signal:solid(0xff4050,{emissive:0xff4050,emissiveIntensity:.48}),
     asphalt:solid(0xd7dce7,{map:roadTexture(),roughness:.9})
   };
@@ -506,8 +521,8 @@ export function buildRaceWorld(group){
   wetSurface(w);
   atmosphere(w);
   buildRoad(w);
-  if(TRACK.id==='grand-prix'||TRACK.id==='tokyo')city(w,TRACK.id==='tokyo');
-  if(TRACK.id==='sky')skyCircuit(w);
+  if(track.id==='grand-prix'||track.id==='tokyo')city(w,track.id==='tokyo');
+  if(track.id==='sky')skyCircuit(w);
   if(TRACK.id==='volcano')volcanoRun(w);
   if(TRACK.id==='ocean')underwater(w);
   if(TRACK.id==='zero')zeroGravity(w);

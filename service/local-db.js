@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 // Small D1 adapter so local multiplayer runs the production rules and queries.
 export function localDB(filename=':memory:'){
  const db=new DatabaseSync(filename);
- for(const file of ['0000_rooms','0001_championship']){
+ for(const file of ['0000_rooms','0001_championship','0002_teams']){
   db.exec(readFileSync(new URL('./'+file+'.sql',import.meta.url),'utf8'));
  }
  return {

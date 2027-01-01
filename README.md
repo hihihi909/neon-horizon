@@ -1,15 +1,26 @@
-# Neon Horizon 2.0 · Grand Prix
+# Neon Horizon 3.0 · Night City
 
 [Play on GitHub Pages](https://hihihi909.github.io/neon-horizon/)
 
 Create a car or pick one in **My garage**, then open **Play as Saved Car**. The circuit selector changes tracks for local races and hosted lobbies. Try **Quick race** for a three-lap run against bots, or finish **Solo practice** twice to chase a ghost of your first run. The ghost is updated whenever you set a new personal best on that track.
 
-## What's new
+## New in edition 3.0
+
+- **Night City** opens from the main menu, even before you have a saved car. Choose **Free drive** to explore four districts in first person. Follow the turn directions or tap the map to set a destination. Discover five landmarks for 100 credits each. Hold the brake to reverse. City driving is limited to 108 km/h with a temporary boost to 140 km/h.
+- **Police pursuit** puts three patrol cars on your tail. Stay more than 72 metres ahead of all three for six seconds to earn 450 credits. If you are pinned down for three seconds, you’re caught.
+- **Driving school** has four interactive lessons. Learn to stop in the marked box, change lanes, make a right turn and use boost. Earn 150 credits on the first pass of each lesson. Training uses slower speeds and empty streets. You can retry any lesson.
+- **Race → Track builder** lets you move points on a grid, choose rolling hills and a setting, test the route, and save named circuits. Start from a preset or a blank grid. Circuit checks flag unsafe bends and intersecting roads before you drive. The game checks the lesson gates between frames so slower devices can register a pass.
+- **Online → Team garage** lets you create a team or join with a 12-character invite. Each driver can share one car at a time. Borrowing does not replace your saved car. Use **Return borrowed car** or return to the main menu to switch back. The captain can manage the roster and change the invite.
+- Choose **Team duel** to represent your persistent team with 1–4 drivers per side. Both sides need equal numbers. A regular **Team race** assigns temporary teams. Lobby codes are eight characters, separate from team invites.
+- Choose a saved custom circuit in **Online** for a quick race, temporary team race or team duel. The lobby sends guests the layout for that race. Their saved circuits and ghosts stay separate. Ranked races, the weekly cup and the bot tournament use official tracks.
+- The **Setup** tab groups disc choices, powers and upgrades. Car collections and tournament progress carry over from 2.0.
+
+## Grand Prix features
 
 - Every car's standard maximum speed is down from 295 to **173 km/h**. Boost reaches **212 km/h**. Extra speed from a slipstream, Overdrive or a shortcut is temporary. Small stick movements are gentler, releasing the stick straightens the car, and Settings lets you change the response without losing full steering.
 - Five new tracks join Neon Grand Prix. Race on the rooftops in Neon Tokyo, above the clouds in Sky Circuit, through glass tunnels in Underwater Grid or upside down in Zero Gravity. In Volcano Run the right-hand gold lane provides extra speed. Move left before the bridge turns red and falls.
 - Cars pick up damage in crashes. A pit stop repairs the car, charges the battery and fits your chosen tyres in three seconds. Request a stop at least 48 metres before the finish line. The car enters the pit automatically. Wet tyres help in rain and thunderstorms, while slick tyres are faster through dry corners.
-- Use **Powers** to choose disc launcher or contact discs, plus a special ability. Shield prevents energy theft. Reflector returns shots. EMP stops nearby boosts. Magnet drains nearby rivals. Overdrive converts your remaining energy into speed. Each power has an 18-second cooldown.
+- Use **Setup** to choose disc launcher or contact discs, plus a special ability. Shield prevents energy theft. Reflector returns shots. EMP stops nearby boosts. Magnet drains nearby rivals. Overdrive converts your remaining energy into speed. Each power has an 18-second cooldown.
 - Follow another car closely to draft. Turn on **Auto drift** and steer into bends to earn energy while staying on track. Bots can take defensive lines, overtake, pit and make mistakes. Each tournament win makes the next round harder.
 - Build a collection with 50 standard designs, 5 legends, animated finishes, tyre trails, wheels, lights, wings, body kits and custom cockpits. Win Grand Prix rounds 1, 3, 5, 7 and 8 to unlock the legends. The Aero wind tunnel estimates drag and downforce from the game's handling model.
 - The cockpit has a working steering wheel, digital instruments and rear-view mirror. Rain beads, crash movement and speed-dependent blur accompany the race. Use Settings to adjust effects. Vibration is available on supported browsers. Select **Finish replay** after racing to watch your final seconds.
@@ -36,9 +47,9 @@ Create a car or pick one in **My garage**, then open **Play as Saved Car**. The 
 
 ## Offline play and updates
 
-Open the game online and wait for **Offline ready**. On iPhone or iPad, you can use Safari's Add to Home Screen and open the installed game once online. All tracks, garage features, the theme park, solo ghosts, local bot modes and upgrades are available offline. Internet is required for live opponents, standings and new editions.
+Open the game online and wait for **Offline ready**. On iPhone or iPad, you can use Safari's Add to Home Screen and open the installed game once online. Night City, pursuit, lessons, local circuit editing, bot races, the personal garage, the theme park and solo ghosts are available offline. Internet is required for live opponents, shared garages, standings and new editions.
 
-Your garage, credits, tournament progress, settings, ghost records and driver identity stay in this browser. Clearing site data removes them. The service stores competitive results by driver code. New builds load at the main menu, outside races and the car creator.
+Your personal garage, credits, discoveries, lessons, saved circuits, tournament progress, settings, ghost records and driver identity stay in this browser. Clearing site data removes them and disconnects you from your team. Shared car copies and team rosters are stored by the race service. The service stores competitive results by driver code. New builds load at the main menu, outside races and the car creator.
 
 ## Development
 
@@ -48,6 +59,6 @@ Use Node.js 22.13 or later. Run `npm ci`, `npm test` and `npm start`, then visit
 
 ## Ideas for the next edition
 
-- A short joystick tutorial with a braking practice lane.
-- A dry versus wet lap comparison with a corner-by-corner time breakdown.
-- A replay camera that can follow any driver in a finished race.
+- Invite friends to drive around Night City together.
+- Add timed deliveries between landmarks.
+- Let players share saved circuits with a permanent track code.

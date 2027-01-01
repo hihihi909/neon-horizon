@@ -1,3 +1,4 @@
+import {freshId} from './driver-id.js';
 import {CAR_FINISH, LEGENDS, design, normalizeCar} from './car-designs.js';
 import {carPerformance} from './race-physics.js';
 import {setWindSpeed} from './car-model.js';
@@ -6,7 +7,7 @@ const $=id=>document.getElementById(id);
 const cleanName=value=>typeof value==='string'?value.trim().slice(0,24):'';
 const wins=profile=>profile.champion?8:Math.max(0,profile.round-1);
 const unlocked=(spec,profile)=>(design(spec.design).wins||0)<=wins(profile);
-const freshId=()=>crypto.randomUUID();
+
 const galleryKey='neonGarage';
 let displayLegend;
 export function syncLegend(spec){displayLegend?.(spec);}

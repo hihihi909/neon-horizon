@@ -18,7 +18,7 @@ function service(t) {
       const message={type,...options};
       if (type==='create'||type==='join') Object.assign(message,{name,car:{design:5},power:'shield'});
       const request=new Request('http://localhost/race',{method:'POST',
-        body:JSON.stringify({token,identity,room,course:COURSE_ID,message})});
+        body:JSON.stringify({token,identity,room,edition:3,course:COURSE_ID,message})});
       const response=await worker.fetch(request,env);
       const {messages}=await response.json();
       assert.equal(response.status,200);
@@ -186,4 +186,78 @@ test('finishers remain in the classification after leaving',async t=>{
  assert.equal(last.players.length,2);
  assert.equal(last.players[0].finish,result.players[0].finish);
  assert.equal((await b.call('reset')).state.players.length,1);
+});
+
+test('private team garage persists by driver, isolates shared cars and transfers captaincy',async t=>{
+ const {racer}=service(t);
+ const a=racer('A'),b=racer('B'),c=racer('C'),reloaded=racer('A',a.identity);
+ const garage=async(r,action='get',opts={})=>(await r.call('team',{action,name:r.name,...opts})).team;
+ const team=(await garage(a,'create',{title:'Turbine'})).team;
+ assert.equal(team.name,'Turbine');
+ assert.equal((await garage(reloaded)).team.invite,team.invite);
+ assert.equal((await garage(c)).team,null);
+ assert.ok((await garage(c,'join',{key:'BAD'})).problem);
+ const joined=await garage(b,'join',{key:team.invite});
+ assert.equal(joined.team.roster.length,2);
+ await garage(b,'share',{car:{design:15,color:'#44aaff',steering:'Round',secret:'ignored'}});
+ const car=(await garage(a)).team.roster.find(r=>r.driver===joined.code).car;
+ assert.equal(car.color,'#44aaff');assert.equal(car.steering,'Round');assert.equal(car.secret,undefined);
+ await garage(b,'unshare');
+ assert.equal((await garage(a)).team.roster.find(r=>r.driver===joined.code).car,null);
+ assert.ok((await garage(b,'rotate')).problem);
+ const next=(await garage(a,'rotate')).team;
+ assert.notEqual(team.invite,next.invite);
+ assert.ok((await garage(c,'join',{key:team.invite})).problem);
+ await garage(c,'join',{key:next.invite});
+ const removed=await garage(a,'remove',{driver:(await garage(c)).code});
+ assert.equal(removed.team.roster.length,2);
+ assert.equal((await garage(c)).team,null);
+ await garage(a,'leave');
+ assert.equal((await garage(b)).team.owner,joined.code);
+ await garage(b,'leave');
+ assert.ok((await garage(c,'join',{key:next.invite})).problem);
+});
+test('team duels keep teammates together, restrict entry and share the prize',async t=>{
+ const {racer,race}=service(t);
+ const a=racer('A'),b=racer('B'),c=racer('C'),d=racer('D'),outsider=racer('E');
+ assert.ok((await a.call('create',{event:'crews'})).error);
+ const one=(await a.call('team',{action:'create',title:'Nova'})).team.team;
+ const two=(await c.call('team',{action:'create',title:'Comet'})).team.team;
+ await b.call('team',{action:'join',key:one.invite});
+ await d.call('team',{action:'join',key:two.invite});
+ const {state}=await a.call('create',{event:'crews'});
+ const room=state.room;
+ assert.ok((await outsider.call('join',{room})).error);
+ await b.call('join',{room});
+ assert.ok((await a.call('start')).error);
+ await c.call('join',{room});
+ assert.ok((await a.call('start')).error);
+ await outsider.call('team',{action:'create',title:'Rocket'});
+ assert.ok((await outsider.call('join',{room})).error);
+ const response=await d.call('join',{room});
+ assert.ok(!JSON.stringify(response).includes(one.invite));
+ assert.deepEqual(response.state.players.map(v=>v.team),['Azure','Azure','Solar','Solar']);
+ const result=await race([a,b,c,d]);
+ assert.equal(result.players[0].club.name,'Nova');
+ assert.deepEqual(result.players[0].payout,result.players[1].payout);
+ assert.ok(result.players[0].payout.share>0);
+});
+
+test('shared layouts load for guests without local saves and never enter ranked play',async t=>{
+ const {racer,race}=service(t);
+ const a=racer('Architect'),b=racer('Visitor');
+ const custom={nodes:[[80,370],[80,105],[490,105],[490,370]],scene:'metro',name:'Sunrise',hills:true};
+ const rejected=await a.call('create',{event:'ranked',custom});
+ assert.ok(rejected.error);
+ const invalid=await a.call('create',{event:'open',custom:{...custom,nodes:[[0,0]]}});
+ assert.ok(invalid.error);
+ const {state,lobbies}=await a.call('create',{event:'open',custom});
+ assert.equal(lobbies.rooms[0].circuit,custom.name);
+ assert.deepEqual(state.custom,custom);
+ assert.ok(state.track.startsWith('room-'));
+ const second=await b.call('join',{room:state.room});
+ assert.deepEqual(second.state.custom,custom);
+ const finished=await race([a,b]);
+ assert.deepEqual(finished.custom,custom);
+ assert.equal(finished.track,state.track);
 });

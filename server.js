@@ -22,7 +22,7 @@ wss.on('connection',ws=>{
   chain=chain.then(async()=>{
    if(message.identity)identity=message.identity;
    delete message.identity;
-   const res=await worker.fetch(new Request('http://localhost/race',{method:'POST',body:JSON.stringify({message,room,token,identity,course:COURSE_ID})}),env);
+   const res=await worker.fetch(new Request('http://localhost/race',{method:'POST',body:JSON.stringify({message,room,token,identity,edition:3,course:COURSE_ID})}),env);
    const response=await res.json();
    if(message.type==='leave')room=null;
    for(const m of response.messages||[]){
