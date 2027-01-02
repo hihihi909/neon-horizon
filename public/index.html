@@ -82,7 +82,7 @@
 <div class="hub-footer"><button class="secondary" id="raceSettings">Settings</button><button class="secondary" id="backGarage">Customize car</button><button class="secondary" id="backMenu">Main menu</button></div></div>
 <div id="settingsPanel" class="overlay hidden"><div class="eyebrow">DRIVER ASSISTS</div><h2>Race settings</h2><label class="switch-row">Auto accelerate<input type="checkbox" id="autoGo" checked></label><p>Automatically accelerate. Pull the joystick down or press S to brake.</p><label class="switch-row">Auto drift<input type="checkbox" id="autoDrift"></label><p>Automatically initiate a controlled drift while steering into a corner.</p><label>Steering response <output id="senseLabel"></output></label><input aria-label="Joystick sensitivity" id="sensitivity" type="range" min="40" max="100" step="5"><p>Lower for gentler small turns. A full push always gives full steering.</p>
 <label class="switch-row">Motion blur<input id="blur" type="checkbox"></label><label class="switch-row">Camera movement<input id="shake" type="checkbox"></label><label class="switch-row" id="vibrationSetting">Vibration<input id="vibrate" type="checkbox"></label>
-<button id="closeSettings">Back to race centre</button></div>
+<div id="connectivitySettings" style="border:1px solid #ffffff2b;border-radius:12px;padding:12px;margin:12px 0;text-align:left;background:#ffffff09"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><strong>Connectivity</strong><output id="siteLatency" role="status" aria-live="polite" style="font-variant-numeric:tabular-nums;font-size:18px;font-weight:750">Checking…</output></div><div id="siteLatencyDetail" style="margin-top:5px;font-size:13px;line-height:1.35;color:#b2bdca">Site response time (not multiplayer ping)</div></div><button id="closeSettings">Back to race centre</button></div>
 <div id="results" class="overlay hidden"><div class="eyebrow">CHEQUERED FLAG</div><h2 id="resultTitle">Race result</h2><div id="resultPrize" class="wallet"></div><div class="fine" id="finishDetails"></div><div id="resultRows"></div><button id="raceAgain">Race again</button><button class="secondary" id="replayBtn">Finish replay</button><button class="secondary" id="resultHub">Race centre</button></div>
 <div id="room" class="overlay hidden"><div class="eyebrow">RACE CONTROL</div><h2 id="roomTitle"></h2><p id="roomStatus"></p><button class="secondary" hidden id="copyInvite"></button><div id="players"></div><div class="fine" id="onlinePrize"></div><button hidden class="secondary" id="onlineReplay">Finish replay</button><button id="start">Start race</button><button class="secondary" id="leave">Leave lobby</button></div>
 <canvas id="spray"></canvas><div id="mirror"></div>
@@ -122,4 +122,82 @@
 <div class="race-action-row"><button id="pitBtn">PIT</button><button id="powerBtn">SHIELD</button></div><div class="race-action-row"><button id="targetBtn" aria-label="Select target">TARGET</button><button id="fireBtn" aria-label="Fire disc">◉ DISC</button><button id="boostBtn" aria-label="Hold to boost">⚡ BOOST</button></div></div>
 <div id="count"></div><div id="touch" aria-label="Touch driving controls"><div class="touch-steer"><button data-key="KeyA" aria-label="Steer left">‹</button><button data-key="KeyD" aria-label="Steer right">›</button></div><button id="interact" aria-label="Interact">E</button><div class="touch-drive"><button data-key="KeyS" aria-label="Brake">BRAKE</button><button data-key="KeyW" aria-label="Accelerate">GO</button></div></div>
 <div id="joystick" class="hidden" aria-label="Steering joystick, pull down to brake"><div id="joystickRing"><div id="joystickKnob"></div></div><span>STEER · PULL DOWN TO BRAKE</span></div><div id="toast"></div>
-<script type="module" src="./game.js?v=nightcity31"></script></body></html>
+<script type="module" src="./game.js?v=nightcity31"></script><script>
+(() => {
+  'use strict';
+  const panel = document.getElementById('settingsPanel');
+  const output = document.getElementById('siteLatency');
+  const detail = document.getElementById('siteLatencyDetail');
+  let active = false, timer = 0, pending = null, epoch = 0;
+  function visible() {
+    return !panel.classList.contains('hidden') && document.visibilityState !== 'hidden';
+  }
+  function render(value, note) {
+    output.textContent = value;
+    detail.textContent = note;
+  }
+  function stop() {
+    ++epoch;
+    clearInterval(timer); timer = 0;
+    pending?.abort(); pending = null;
+  }
+  async function check() {
+    if (!active || !visible() || pending) return;
+    if (navigator.onLine === false || !/^https?:$/.test(location.protocol)) {
+      render('Offline', 'Local play remains available.');
+      return;
+    }
+    const run = ++epoch;
+    const controller = new AbortController();
+    pending = controller;
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const started = performance.now();
+    try {
+      const endpoint = new URL('index.html', location.href);
+      endpoint.search = '?connection_check=' + Date.now();
+      // Existing offline workers ignore HEAD, so a cached game cannot fake a response.
+      const response = await fetch(endpoint, {
+        method: 'HEAD', cache: 'no-store', credentials: 'omit',
+        redirect: 'error', signal: controller.signal
+      });
+      if (!response.ok) throw new Error('Host unavailable');
+      if (run === epoch && active && visible()) {
+        render(Math.max(1, Math.round(performance.now() - started)) + ' ms',
+          'Site response time (not multiplayer ping)');
+      }
+    } catch {
+      if (run === epoch && active && visible()) {
+        render(navigator.onLine === false ? 'Offline' : 'Unavailable',
+          'Could not reach the game host.');
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (pending === controller) pending = null;
+    }
+  }
+  function sync() {
+    const show = visible();
+    if (show === active) return;
+    active = show;
+    stop();
+    if (active) {
+      render('Checking…', 'Measuring the game host.');
+      check();
+      timer = setInterval(check, 10000);
+    }
+  }
+  function networkChanged() {
+    if (!active) return;
+    pending?.abort(); pending = null; ++epoch;
+    render(navigator.onLine === false ? 'Offline' : 'Checking…',
+      navigator.onLine === false ? 'Local play remains available.' : 'Measuring the game host.');
+    check();
+  }
+  new MutationObserver(sync).observe(panel, {attributes: true, attributeFilter: ['class']});
+  window.addEventListener('online', networkChanged);
+  window.addEventListener('offline', networkChanged);
+  document.addEventListener('visibilitychange', sync);
+  sync();
+})();
+</script></body></html>
+
