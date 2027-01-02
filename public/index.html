@@ -1,4 +1,103 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="neon-build" content="dev"><meta name="theme-color" content="#030305"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Neon Horizon"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png"><link rel="icon" href="./icon-192.png"><title>Neon Horizon</title><link rel="stylesheet" href="./style.css?v=grandprix1"><link rel="stylesheet" href="./garage.css"><link rel="stylesheet" href="./edition.css"><link rel="stylesheet" href="./builder.css"><link rel="stylesheet" href="./night.css"></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="neon-build" content="dev"><meta name="theme-color" content="#030305"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Neon Horizon"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png"><link rel="icon" href="./icon-192.png"><title>Neon Horizon</title><link rel="stylesheet" href="./style.css?v=grandprix1"><link rel="stylesheet" href="./garage.css"><link rel="stylesheet" href="./edition.css"><link rel="stylesheet" href="./builder.css"><link rel="stylesheet" href="./night.css"><style id="pocket-cockpit">
+/* Neon Horizon — Pocket cockpit / native-feeling touch layout. */
+@media (pointer:coarse), (max-width:760px) {
+ :root {--nh-ink:#091018;--nh-panel:#101923;--nh-line:#344453;--nh-mint:#a2f8e4;--nh-muted:#b7cbd7}
+ body {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+ #world {width:100%;height:100dvh}
+ header {gap:8px}
+ header .brand {letter-spacing:.04em}
+ header .brand .logo {color:var(--nh-mint);text-shadow:0 0 17px #6bffdf70}
+ #net {border-radius:99px;flex-shrink:1;max-width:128px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #soundToggle {border-radius:16px;min-height:44px;min-width:44px}
+ #panel,#garage,#lobby,#settingsPanel,#room,#results {
+  border:1px solid var(--nh-line);background:linear-gradient(145deg,#172330f9,#0b111cfb 65%);
+  box-shadow:0 16px 60px #0009,inset 0 1px 0 #ffffff0b;
+  overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin
+ }
+ #panel .eyebrow,#lobby .eyebrow,#settingsPanel .eyebrow {color:var(--nh-mint);letter-spacing:.14em;font-weight:750}
+ #panel h1 {color:#f2f9ff;font-weight:800;letter-spacing:-.07em}
+ #panel p,#garage p,#lobby p {color:var(--nh-muted)}
+ #panel .menu-action {border-radius:17px;border:1px solid #37505d}
+ #panel #createCar {background:linear-gradient(110deg,#b1ffe9,#63ded6);color:#0b2931;border:0;box-shadow:0 6px 18px #46dcd62a}
+ #panel #createCar .action-icon {background:#ffffff60}
+ #panel #savedCar {background:#1a2836;color:#f1f8fd}
+ #panel .menu-action:active:not(:disabled), #lobby button:active:not(:disabled),#garage button:active:not(:disabled) {filter:brightness(1.15)}
+ #panel .menu-park {color:#c9e7ed;min-height:44px}
+ #panel .offline-badge {font-size:11px}
+ #lobby .hub-tabs {background:#0b131d;border:1px solid #334451;border-radius:15px;padding:4px;gap:3px}
+ #lobby .hub-tabs button {min-height:44px;color:#bfd1df;font-size:clamp(11px,3.1vw,14px);border-radius:11px}
+ #lobby .hub-tabs button[aria-pressed=true] {background:var(--nh-mint);color:#0c2728;box-shadow:0 2px 10px #69e8cf20}
+ #lobby .hub-car {border-radius:15px;border-color:#344b58}
+ #lobby .hub-footer {position:sticky;bottom:-15px;z-index:3;background:#101923f5;padding:8px 0 3px;border-top:1px solid #344453}
+ #lobby .hub-footer button {min-height:44px;margin:0;border-radius:12px}
+ #lobby input:not([type=checkbox]):not([type=range]), #lobby select, #garageName {font-size:16px}
+ #settingsPanel .switch-row {min-height:44px}
+ #settingsPanel .switch-row input[type=checkbox] {appearance:none;-webkit-appearance:none;position:relative;width:50px;height:30px;min-width:50px;margin:0;padding:0;border:1px solid #687884;background:#364553;border-radius:30px;cursor:pointer}
+ #settingsPanel .switch-row input[type=checkbox]::before {content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;box-shadow:0 2px 5px #0006;transition:transform .15s}
+ #settingsPanel .switch-row input[type=checkbox]:checked {background:#74ead5;border-color:#9cf6dd}
+ #settingsPanel .switch-row input[type=checkbox]:checked::before {transform:translateX(20px)}
+ #settingsPanel #connectivitySettings {border-radius:17px!important;background:#14242e!important}
+ #settingsPanel #closeSettings {min-height:48px}
+ #raceHUD .race-telemetry,.city-speed,#cityTask,#raceMapWrap,#openCityMap {
+  border:1px solid #91b8c34d;border-radius:17px;background:linear-gradient(140deg,#0b1823de,#112333b8);
+  box-shadow:0 3px 20px #0005;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)
+ }
+ #raceHUD .race-telemetry .eyebrow {letter-spacing:.07em;color:#a2f8e4}
+ #raceHUD #raceSpeed,#cityVelocity {font-weight:850;font-variant-numeric:tabular-nums;color:#f0fffc;text-shadow:0 2px 8px #0008}
+ #raceHUD #exitRace,#cityExit {min-height:44px;min-width:44px;padding:8px 12px;border-radius:14px;background:#12202ce8;border-color:#809da766}
+ #joystick {left:calc(12px + var(--safe-left));bottom:calc(10px + var(--safe-bottom))}
+ #joystickRing {width:clamp(94px,29vw,116px);height:clamp(94px,29vw,116px);background:#101e2ab5;border:2px solid #b2eeee80;box-shadow:0 7px 23px #0007,inset 0 0 18px #7cebd520}
+ #joystickKnob {background:linear-gradient(140deg,#e4fff8,#78bdc6);border:1px solid #eafff8;box-shadow:0 4px 12px #0008}
+ #joystick span {font-size:8px;letter-spacing:0;max-width:125px;line-height:1.2}
+ #raceActions {right:calc(12px + var(--safe-right));bottom:calc(10px + var(--safe-bottom))}
+ #raceActions .race-action-row button {min-height:46px;border-radius:14px;background:#122435e8;color:#e7f9ff;border-color:#789aaf70;box-shadow:0 3px 10px #0006;touch-action:none}
+ #raceActions .race-action-row #boostBtn {color:#082b29;background:linear-gradient(145deg,#c5fff0,#69dfc9);font-weight:850;border-color:#b8ffed;min-height:51px}
+ #raceActions .race-action-row button.pressed {background:#fff;color:#112936;transform:scale(.96)}
+ #raceActions #targetLabel {max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #cityControls button {min-height:44px;border-radius:13px}
+ #pitChoices {max-width:min(210px,calc(100vw - 32px))}
+ #pitChoices button {min-height:44px}
+ body[data-mode=race] #raceActions {width:min(218px,calc(100vw - 158px - var(--safe-left) - var(--safe-right)))}
+ /* Respect the browser's safe areas rather than simulating iOS chrome. */
+ @media (orientation:portrait) and (max-width:760px) {
+  #panel,#garage,#lobby,#settingsPanel,#room,#results {left:calc(8px + var(--safe-left));right:calc(8px + var(--safe-right));bottom:calc(8px + var(--safe-bottom));width:auto;border-radius:25px}
+  #panel {padding:16px;max-height:calc(68dvh - var(--safe-bottom))}
+  #panel .menu-action {min-height:56px;margin-top:7px;padding:9px 12px}
+  #panel #cityShortcut {min-height:56px;padding:10px 15px}
+  #lobby {max-height:calc(78dvh - var(--safe-bottom))}
+  #lobby .hub-footer {bottom:-14px}
+  #raceHUD {top:calc(10px + var(--safe-top));gap:5px}
+  #raceHUD .race-telemetry {width:clamp(128px,39vw,158px);padding:8px 10px}
+  #raceHUD #raceSpeed {font-size:clamp(23px,6.5vw,30px)}
+  #raceMapWrap {width:88px;padding:4px}
+  #raceMap {width:80px;height:57px}
+  body.racing #mirror {top:calc(188px + var(--safe-top));width:36vw;height:9vw;left:50%}
+  #raceActions .race-action-row {gap:5px}
+ }
+ @media (orientation:landscape) and (max-height:550px) {
+  #panel,#garage,#lobby,#settingsPanel,#room,#results {left:calc(10px + var(--safe-left));top:calc(50px + var(--safe-top));bottom:calc(8px + var(--safe-bottom));width:min(43vw,390px);max-height:none;transform:none;border-radius:20px;padding:12px}
+  #panel .menu-action {min-height:49px;margin-top:6px;padding:8px 10px}
+  #panel #cityShortcut {min-height:48px}
+  #lobby .hub-tabs button {font-size:12px}
+  #lobby .hub-footer {bottom:-12px}
+  #raceHUD {top:calc(8px + var(--safe-top));left:calc(10px + var(--safe-left));right:calc(10px + var(--safe-right))}
+  #raceHUD .race-telemetry {width:155px;padding:7px 9px}
+  #raceHUD #raceSpeed {font-size:28px}
+  #raceMapWrap {width:105px}
+  #raceMap {width:96px;height:68px}
+  body.racing #mirror {width:22vw;height:5vw;left:50%;top:calc(9px + var(--safe-top))}
+  #joystickRing {width:108px;height:108px}
+  body[data-mode=race] #raceActions {width:clamp(218px,30vw,260px)}
+  #raceActions .race-action-row {display:flex;gap:5px}
+  #raceActions .race-action-row button {padding:7px 5px;min-width:0;min-height:44px}
+  #raceActions .race-action-row #boostBtn {min-height:46px;font-size:12px}
+  #cityControls {width:178px;bottom:calc(71px + var(--safe-bottom))}
+ }
+ @media (prefers-reduced-motion:reduce) {
+  #settingsPanel .switch-row input[type=checkbox]::before,#raceActions button,#panel button {transition:none}
+ }
+}
+</style></head><body>
 <canvas id="world"></canvas><header><div class="brand"><span class="logo">◈</span> NEON<span>HORIZON</span><small>THE AFTERDARK PARK</small></div><div id="net">Connecting</div></header>
 <div id="hud"><span id="objective"></span><div id="speed"></div><button id="parkMenu" class="hidden secondary" aria-label="Return to menu">Menu</button></div><div id="cross">+</div><div id="hint"></div>
 <main id="panel" class="menu-panel"><div class="eyebrow">NIGHT CITY · EDITION 3.1</div><h1 id="title">Build.<br> Drive.</h1><p id="description">Build your car, race a circuit or explore the city.</p><div id="actions">
